@@ -18,6 +18,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import HubIcon from "@mui/icons-material/Hub";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import CodeIcon from "@mui/icons-material/Code";
 import ViewQuiltIcon from "@mui/icons-material/ViewQuilt";
 import CheckIcon from "@mui/icons-material/Check";
 import PictureInPictureAltIcon from "@mui/icons-material/PictureInPictureAlt";
@@ -169,6 +170,9 @@ export default function ConnectionsPanel({ owner, repo, branch, defaultBranch, l
   const [refreshTick, setRefreshTick] = useState(0);
   const [focused, setFocused] = useState<ConnNode | null>(null);
   const [layoutMenuAnchor, setLayoutMenuAnchor] = useState<null | HTMLElement>(null);
+  const [showCode, setShowCode] = useState(false);
+
+  const hasGeneratedCode = !!analysis?.generatedCode;
 
   const aiAvailable = !!getAiKey() && !!getAiProvider();
   const effectiveBranch = branch || defaultBranch;
@@ -299,6 +303,25 @@ export default function ConnectionsPanel({ owner, repo, branch, defaultBranch, l
             </MenuItem>
           ))}
         </Menu>
+        <Tooltip
+          title={
+            hasGeneratedCode
+              ? "Verdict de l'IA — voir le code JavaScript du graphe généré"
+              : "Code généré : disponible après une analyse IA (activez le bouton IA)"
+          }
+        >
+          <span>
+            <IconButton
+              size="small"
+              disabled={!hasGeneratedCode}
+              onClick={() => setShowCode((v) => !v)}
+              color={showCode && hasGeneratedCode ? "primary" : "default"}
+              aria-label="Voir le code généré par l'IA"
+            >
+              <CodeIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
       </Box>
 
       {analysis?.frameworks.length ? (
@@ -327,7 +350,45 @@ export default function ConnectionsPanel({ owner, repo, branch, defaultBranch, l
         </Box>
       )}
 
-      {!loading && !error && analysis && analysis.nodes.length > 0 && (
+      {!loading && !error && analysis && analysis.nodes.length > 0 && showCode && hasGeneratedCode && (
+        <Box sx={{ flex: 1, minHeight: 0, bgcolor: "#010409", overflow: "auto" }}>
+          <Typography
+            variant="caption"
+            sx={{
+              position: "sticky",
+              top: 0,
+              display: "block",
+              px: 1.25,
+              py: 0.5,
+              bgcolor: "#010409",
+              borderBottom: "1px solid #262d38",
+              color: "text.secondary",
+              zIndex: 2,
+              fontFamily: "ui-monospace, Menlo, monospace",
+            }}
+          >
+            verdict de l'IA — code JavaScript généré{analysis.usedAi ? "" : " (invalide, repli analyse locale)"}
+          </Typography>
+          <Box
+            component="pre"
+            sx={{
+              m: 0,
+              px: 1.5,
+              py: 1,
+              fontFamily: "ui-monospace, Menlo, monospace",
+              fontSize: 11.5,
+              lineHeight: 1.55,
+              color: "#7ee787",
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+            }}
+          >
+            {analysis.generatedCode}
+          </Box>
+        </Box>
+      )}
+
+      {!loading && !error && analysis && analysis.nodes.length > 0 && !(showCode && hasGeneratedCode) && (
         <Box sx={{ flex: 1, position: "relative", minHeight: 0, bgcolor: "#02060c" }}>
           <Canvas dpr={[1, 2]} camera={{ fov: 50, position: [0, 0, 11] }}>
             <color attach="background" args={["#02060c"]} />

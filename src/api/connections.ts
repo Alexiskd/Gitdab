@@ -22,6 +22,7 @@ export interface ConnAnalysis {
   nodes: ConnNode[];
   edges: ConnEdge[];
   usedAi: boolean;
+  generatedCode?: string;
   warning?: string;
 }
 
@@ -362,6 +363,143 @@ export async function analyzeConnections(
   }
 }
 
+const PROMPT_SYSTEM = `Tu es un analyste de code senior. Ton verdict sur un projet doit TOUJOURS être rendu sous la forme d'un programme JavaScript qui construit un graphe de connexions API.`;
+
+function buildGraphPrompt(
+  owner: string,
+  repo: string,
+  language: string,
+  frameworks: string[],
+  hasFrontend: boolean,
+  hasBackend: boolean,
+  excerpts: string
+): string {
+  return `## Contexte
+- Dépôt : ${owner}/${repo}
+- Langue principale détectée : ${language}
+- Frameworks détectés : ${frameworks.join(", ") || "aucun"} (frontend : ${hasFrontend ? "oui" : "non"}, backend : ${hasBackend ? "oui" : "non"})
+
+## Extraits du dépôt (lignes contenant des appels réseau / API)
+${excerpts || "(aucun)"}
+
+## Mission
+Analyse ce dépôt : type de projet (frontend / backend / fullstack / library), langage réel, frameworks, puis identifie les CONNEXIONS API :
+- internes : routes HTTP exposées par l'application elle-même (/api/..., /v1/..., graphql...)
+- externes : domaines tiers contactés (api.github.com, fonts.googleapis.com, cdn, SaaS...)
+- et QUI appelle QUOI (frontend -> backend -> route -> domaine externe)
+
+## Rendu attendu — VERDICT EN CODE JAVASCRIPT
+Ta réponse FINALE doit être UNIQUEMENT un programme JavaScript valide (corps de fonction), sans balises markdown, sans texte avant ou après :
+1. Programme PUR : pas d'import, pas de require, pas d'accès au DOM, pas de fetch, pas de réseau, pas de timer, pas de boucle infinie. Déterministe et synchrone.
+2. Tes explications d'analyse DEVAVENT être des commentaires \`// verdict : ...\` dans le code — le code est ton verdict.
+3. Le programme construit :
+   - \`nodes\` : tableau d'objets \`{ id, label, kind, detail }\`
+       * kind ∈ "frontend" | "backend" | "internal" | "external"
+       * \`internal\` = connexion interne à l'app (route), \`external\` = service/api externe (domaine)
+       * id des routes internes : \`int:/api/...\` ; id des services externes : \`ext:domaine.tld\`
+       * detail (optionnel) : chemin du fichier d'où vient la connexion
+   - \`edges\` : tableau d'objets \`{ from, to }\` dont from/to référencent des id existants de \`nodes\`
+   - Maximum 24 nœuds, aucun id dupliqué, minimum 1 nœud composant (frontend, backend ou app)
+4. Dernière instruction OBLIGATOIRE du programme :
+\`return { projectType, language, frameworks, nodes, edges };\`
+   avec projectType ∈ "frontend" | "backend" | "fullstack" | "library", language = string, frameworks = tableau de strings.
+
+Exemple de forme attendue (à ADAPTER au dépôt analysé) :
+\`\`\`
+// verdict : app React qui appelle la GitHub REST API
+const nodes = [{ id: "frontend", label: "Frontend", kind: "frontend" }, { id: "ext:api.github.com", label: "api.github.com", kind: "external", detail: "src/api/github.ts" }];
+const edges = [{ from: "frontend", to: "ext:api.github.com" }];
+const projectType = "frontend";
+const language = ${JSON.stringify(language)};
+const frameworks = ${JSON.stringify(frameworks)};
+return { projectType, language, frameworks, nodes, edges };
+\`\`\``;
+}
+
+function stripCodeFence(raw: string): string {
+  const t = raw.trim();
+  const fenced = t.match(/^```(?:javascript|js)?\s*([\s\S]*?)\s*```$/i);
+  return (fenced ? fenced[1] : t).trim();
+}
+
+const VALID_KINDS = new Set<string>(["frontend", "backend", "internal", "external"]);
+const MAX_AI_NODES = 24;
+
+function evalGeneratedGraph(raw: string, base: ConnAnalysis): { analysis: ConnAnalysis; ok: boolean } {
+  const code = stripCodeFence(raw);
+  const fallback = (): ConnAnalysis => ({
+    ...base,
+    generatedCode: code,
+    usedAi: false,
+    warning: "Code IA invalide — repli sur l'analyse locale.",
+  });
+
+  let out: {
+    projectType?: unknown;
+    language?: unknown;
+    frameworks?: unknown;
+    nodes?: unknown;
+    edges?: unknown;
+  };
+  try {
+    out = new Function(`"use strict";\n${code}`)();
+  } catch {
+    return { analysis: fallback(), ok: false };
+  }
+  if (!out || typeof out !== "object") return { analysis: fallback(), ok: false };
+
+  const nodes: ConnNode[] = [];
+  const seenIds = new Set<string>();
+  if (Array.isArray(out.nodes)) {
+    for (const n of out.nodes) {
+      if (!n || typeof n !== "object") continue;
+      const { id, label, kind, detail } = n as Record<string, unknown>;
+      if (typeof id !== "string" || !id || typeof label !== "string" || !VALID_KINDS.has(kind as string)) continue;
+      if (seenIds.has(id) || nodes.length >= MAX_AI_NODES) continue;
+      seenIds.add(id);
+      nodes.push({ id, label, kind: kind as ConnKind, detail: typeof detail === "string" ? detail : undefined });
+    }
+  }
+  if (nodes.length === 0) return { analysis: fallback(), ok: false };
+
+  const edges: ConnEdge[] = [];
+  const seenEdges = new Set<string>();
+  if (Array.isArray(out.edges)) {
+    for (const e of out.edges) {
+      if (!e || typeof e !== "object") continue;
+      const { from, to } = e as Record<string, unknown>;
+      if (typeof from !== "string" || typeof to !== "string") continue;
+      if (!seenIds.has(from) || !seenIds.has(to) || from === to) continue;
+      const key = `${from}->${to}`;
+      if (seenEdges.has(key) || edges.length >= MAX_AI_NODES * 3) continue;
+      seenEdges.add(key);
+      edges.push({ from, to });
+    }
+  }
+
+  const aiProject =
+    typeof out.projectType === "string" && /frontend|backend|fullstack|library/.test(out.projectType)
+      ? out.projectType
+      : base.projectType;
+  const aiLanguage = typeof out.language === "string" && out.language ? out.language : base.language;
+  const aiFrameworks = Array.isArray(out.frameworks)
+    ? out.frameworks.filter((f): f is string => typeof f === "string" && f.length > 0)
+    : [];
+
+  return {
+    analysis: {
+      projectType: aiProject,
+      language: aiLanguage,
+      frameworks: [...new Set([...aiFrameworks, ...base.frameworks])],
+      nodes,
+      edges,
+      usedAi: true,
+      generatedCode: code,
+    },
+    ok: true,
+  };
+}
+
 async function aiRefine(
   owner: string,
   repo: string,
@@ -390,60 +528,12 @@ async function aiRefine(
     .join("\n")
     .slice(0, 6_000);
 
-  const prompt = `Dépôt : ${owner}/${repo}
-Langue principale : ${language}
-Frameworks détectés : ${frameworks.join(", ") || "aucun"} (frontend: ${hasFrontend}, backend: ${hasBackend})
+  const prompt = buildGraphPrompt(owner, repo, language, frameworks, hasFrontend, hasBackend, excerpts);
+  const raw = await aiComplete([
+    { role: "system", content: PROMPT_SYSTEM },
+    { role: "user", content: prompt },
+  ]);
 
-Extraits de code (lignes avec appels réseau/API) :
-${excerpts || "(aucun)"}
-
-Analyse ce projet. Réponds UNIQUEMENT avec du JSON valide, sans texte autour, au format exact :
-{"projectType":"frontend|backend|fullstack|library","language":"...","frameworks":["..."],"internalRoutes":["/api/..."],"externalDomains":["api.example.com"],"links":{"frontendTo":["backend","/api/...","api.example.com"],"backendTo":["api.example.com"]}}
-internalRoutes = routes d'API internes à l'application (connexions internes). externalDomains = services/API externes. links décrit quels composants (frontend / backend) appellent quoi.`;
-
-  const raw = await aiComplete([{ role: "user", content: prompt }]);
-  const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
-  const parsed = JSON.parse(json) as {
-    projectType?: string;
-    language?: string;
-    frameworks?: string[];
-    internalRoutes?: string[];
-    externalDomains?: string[];
-    links?: { frontendTo?: string[]; backendTo?: string[] };
-  };
-
-  const nodes: ConnNode[] = [];
-  const edges: ConnEdge[] = [];
-  const hasFront = parsed.frameworks?.some((f) => /react|vue|angular|svelte|next|nuxt/i.test(f)) || hasFrontend;
-
-  if (hasFront) nodes.push({ id: "frontend", label: "Frontend", kind: "frontend" });
-  if (hasBackend || parsed.links?.backendTo?.length || parsed.internalRoutes?.length)
-    nodes.push({ id: "backend", label: "Backend", kind: "backend" });
-  if (nodes.length === 0) nodes.push({ id: "app", label: "Application", kind: "internal" });
-
-  for (const r of parsed.internalRoutes ?? []) {
-    if (!r.trim()) continue;
-    const id = `int:${r}`;
-    nodes.push({ id, label: r, kind: "internal" });
-    edges.push({ from: hasFront && nodes.some((n) => n.id === "backend") ? (parsed.links?.frontendTo?.includes(r) ? "frontend" : "backend") : nodes[0].id, to: id });
-  }
-  for (const d of parsed.externalDomains ?? []) {
-    if (!d.trim()) continue;
-    const id = `ext:${d}`;
-    nodes.push({ id, label: d, kind: "external" });
-    if (parsed.links?.frontendTo?.includes(d) && nodes.some((n) => n.id === "frontend"))
-      edges.push({ from: "frontend", to: id });
-    if (parsed.links?.backendTo?.includes(d) && nodes.some((n) => n.id === "backend"))
-      edges.push({ from: "backend", to: id });
-    if (!edges.some((e) => e.to === id)) edges.push({ from: nodes[0].id, to: id });
-  }
-
-  return {
-    projectType: parsed.projectType ?? base.projectType,
-    language: parsed.language || language,
-    frameworks: [...new Set([...(parsed.frameworks ?? []), ...frameworks])],
-    nodes,
-    edges,
-    usedAi: true,
-  };
+  const { analysis } = evalGeneratedGraph(raw, base);
+  return analysis;
 }
