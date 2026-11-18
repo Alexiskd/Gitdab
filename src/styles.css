@@ -359,3 +359,24 @@ input:focus { outline: none; border-color: var(--accent); }
 .commit-panel .sha-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 
 .empty-state { text-align: center; color: var(--text-dim); padding: 48px 0; }
+
+/* ---------- graph side panel ---------- */
+.repo-shell {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+.repo-main {
+  flex: 1;
+  min-width: 0;
+}
+.graph-side {
+  width: 470px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 62px;
+}
+@media (max-width: 1080px) {
+  .repo-shell { flex-direction: column-reverse; }
+  .graph-side { width: 100%; position: static; }
+}
