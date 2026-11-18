@@ -35,7 +35,7 @@ export const AI_PROVIDERS: AiProvider[] = [
     label: "Claude (Anthropic)",
     keyUrl: "https://console.anthropic.com/settings/keys",
     keyHint: "sk-ant-…",
-    defaultModel: "claude-3-5-haiku-latest",
+    defaultModel: "claude-haiku-4-5-20251001",
   },
   {
     id: "gemini",
