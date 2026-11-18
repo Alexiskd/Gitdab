@@ -51,6 +51,36 @@ function updateRate(headers: Headers) {
   listeners.forEach((fn) => fn());
 }
 
+export async function ghBytes(path: string): Promise<Uint8Array> {
+  const url = path.startsWith("http") ? path : `${API_ROOT}${path}`;
+  const token = getToken();
+  const res = await fetch(url, {
+    headers: {
+      Accept: "application/vnd.github.raw",
+      "X-GitHub-Api-Version": API_VERSION,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  updateRate(res.headers);
+
+  if (res.status === 401) {
+    throw new GitHubError(
+      401,
+      "Token GitHub invalide ou expiré — retirez-le et régénérez-en un nouveau."
+    );
+  }
+  if (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") {
+    throw new GitHubError(
+      403,
+      "Limite de l'API atteinte (60 requêtes/heure sans token). Enregistrez un token GitHub dans l'en-tête pour passer à 5 000/h."
+    );
+  }
+  if (!res.ok) {
+    throw new GitHubError(res.status, `Erreur GitHub ${res.status} : ${res.statusText || "téléchargement impossible"}`);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 export type CacheEntry = { cachedAt: number };
 export const cacheMeta = new Map<string, CacheEntry>();
 

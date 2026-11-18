@@ -157,8 +157,8 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
       elevation={0}
       sx={{
         width: "100%",
-        height: { xs: 520, md: "calc(100vh - 88px)" },
-        minHeight: 430,
+        height: { xs: 440, md: "min(52vh, 400px)" },
+        minHeight: 330,
         display: "flex",
         flexDirection: "column",
         border: "1px solid #262d38",

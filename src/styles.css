@@ -371,7 +371,7 @@ input:focus { outline: none; border-color: var(--accent); }
   min-width: 0;
 }
 .graph-side {
-  width: 470px;
+  width: 340px;
   flex-shrink: 0;
   position: sticky;
   top: 62px;
@@ -379,4 +379,36 @@ input:focus { outline: none; border-color: var(--accent); }
 @media (max-width: 1080px) {
   .repo-shell { flex-direction: column-reverse; }
   .graph-side { width: 100%; position: static; }
+}
+
+/* ---------- step 3d viewer ---------- */
+.step-split {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  margin-top: 4px;
+}
+.step-panel {
+  flex: 2.3;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-inset);
+}
+.step-viewer-wrap {
+  height: max(62vh, 480px);
+}
+.step-code {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  align-self: stretch;
+}
+.step-code .markdown-body {
+  max-height: 62vh;
+}
+@media (max-width: 980px) {
+  .step-split { flex-direction: column; }
+  .step-code { flex: none; }
 }
