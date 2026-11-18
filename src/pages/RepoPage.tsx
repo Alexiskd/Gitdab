@@ -8,10 +8,7 @@ import BranchesTab from "../components/BranchesTab";
 import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
-import GitGraphPanel from "../components/graph/GitGraphPanel";
-import Fab from "@mui/material/Fab";
-import Tooltip from "@mui/material/Tooltip";
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
+import ConnectionsPanel from "../components/graph/ConnectionsPanel";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -30,7 +27,6 @@ export default function RepoPage() {
   const branch = searchParams.get("branch") ?? "";
 
   const [repoData, setRepoData] = useState<Repo | null>(null);
-  const [graphOpen, setGraphOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -127,32 +123,16 @@ export default function RepoPage() {
       {tab === "pulls" && <PullsTab owner={owner} repo={repo} />}
       {tab === "issues" && <IssuesTab owner={owner} repo={repo} />}
 
-      {!graphOpen && (
-        <Tooltip title="Ouvrir le graphe Git 3D" placement="right">
-          <Fab
-            size="small"
-            color="success"
-            aria-label="Ouvrir le graphe Git 3D"
-            onClick={() => setGraphOpen(true)}
-            sx={{ position: "fixed", top: 94, right: 18, zIndex: 1150 }}
-          >
-            <AccountTreeIcon fontSize="small" />
-          </Fab>
-        </Tooltip>
-      )}
-
       </div>
 
-      {graphOpen && (
-        <div className="graph-side">
-          <GitGraphPanel
-            owner={owner}
-            repo={repo}
-            defaultBranch={repoData.default_branch}
-            onClose={() => setGraphOpen(false)}
-          />
-        </div>
-      )}
+      <div className="graph-side">
+        <ConnectionsPanel
+          owner={owner}
+          repo={repo}
+          branch={branch}
+          defaultBranch={repoData.default_branch}
+        />
+      </div>
     </div>
   );
 }
