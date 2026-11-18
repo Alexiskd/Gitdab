@@ -134,7 +134,7 @@ export default function RepoPage() {
             color="success"
             aria-label="Ouvrir le graphe Git 3D"
             onClick={() => setGraphOpen(true)}
-            sx={{ position: "fixed", top: 68, right: 16, zIndex: 1150 }}
+            sx={{ position: "fixed", top: 94, right: 18, zIndex: 1150 }}
           >
             <AccountTreeIcon fontSize="small" />
           </Fab>
