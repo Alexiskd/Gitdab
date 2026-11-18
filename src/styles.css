@@ -366,6 +366,7 @@ input:focus { outline: none; border-color: var(--accent); }
   display: flex;
   gap: 18px;
   align-items: flex-start;
+  position: relative;
 }
 .repo-main {
   flex: 1;
@@ -385,6 +386,35 @@ input:focus { outline: none; border-color: var(--accent); }
 @media (max-width: 1080px) {
   .repo-shell { flex-direction: column-reverse; }
   .graph-side { width: 100%; position: static; }
+}
+.graph-slot-inline {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 330px;
+  height: 268px;
+  z-index: 40;
+}
+.graph-slot-overlay {
+  position: fixed;
+  top: 88px;
+  right: 14px;
+  width: min(480px, calc(100vw - 28px));
+  height: min(580px, calc(100vh - 106px));
+  z-index: 1200;
+}
+.graph-slot-grand {
+  position: fixed;
+  top: 88px;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  z-index: 1200;
+}
+@media (max-width: 1080px) {
+  .graph-slot-inline { position: static; width: 100%; height: 420px; }
+  .graph-slot-overlay { position: static; width: 100%; height: 480px; }
+  .graph-slot-grand { position: static; height: 520px; }
 }
 
 /* ---------- step 3d viewer ---------- */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
@@ -6,6 +6,10 @@ import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Switch from "@mui/material/Switch";
@@ -14,6 +18,12 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import HubIcon from "@mui/icons-material/Hub";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import ViewQuiltIcon from "@mui/icons-material/ViewQuilt";
+import CheckIcon from "@mui/icons-material/Check";
+import PictureInPictureAltIcon from "@mui/icons-material/PictureInPictureAlt";
+import SplitscreenIcon from "@mui/icons-material/Splitscreen";
+import WebAssetIcon from "@mui/icons-material/WebAsset";
+import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import { analyzeConnections } from "../../api/connections";
 import type { ConnAnalysis, ConnKind, ConnNode } from "../../api/connections";
 import { getAiKey, getAiProvider } from "../../api/ai";
@@ -24,6 +34,15 @@ const KIND_COLOR: Record<ConnKind, string> = {
   internal: "#39c5cf",
   external: "#ff9532",
 };
+
+export type GraphLayout = "mini_inline" | "dock" | "overlay" | "grand";
+
+const GRAPH_LAYOUTS: { id: GraphLayout; label: string; icon: ReactNode }[] = [
+  { id: "mini_inline", label: "Mini — à côté du titre", icon: <PictureInPictureAltIcon fontSize="small" /> },
+  { id: "dock", label: "Colonne latérale (dock)", icon: <SplitscreenIcon fontSize="small" /> },
+  { id: "overlay", label: "Overlay flottant", icon: <WebAssetIcon fontSize="small" /> },
+  { id: "grand", label: "Grand plein écran", icon: <FullscreenIcon fontSize="small" /> },
+];
 
 const GROUP_CENTER: Record<ConnKind, [number, number, number]> = {
   frontend: [0, 2.6, 0],
@@ -135,11 +154,13 @@ function ConnScene({ analysis, onFocus }: { analysis: ConnAnalysis; onFocus: (n:
   );
 }
 
-export default function ConnectionsPanel({ owner, repo, branch, defaultBranch }: {
+export default function ConnectionsPanel({ owner, repo, branch, defaultBranch, layout = "dock", onLayoutChange }: {
   owner: string;
   repo: string;
   branch: string;
   defaultBranch: string;
+  layout?: GraphLayout;
+  onLayoutChange?: (l: GraphLayout) => void;
 }) {
   const [analysis, setAnalysis] = useState<ConnAnalysis | null>(null);
   const [loading, setLoading] = useState(true);
@@ -147,6 +168,7 @@ export default function ConnectionsPanel({ owner, repo, branch, defaultBranch }:
   const [useAi, setUseAi] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [focused, setFocused] = useState<ConnNode | null>(null);
+  const [layoutMenuAnchor, setLayoutMenuAnchor] = useState<null | HTMLElement>(null);
 
   const aiAvailable = !!getAiKey() && !!getAiProvider();
   const effectiveBranch = branch || defaultBranch;
@@ -173,7 +195,7 @@ export default function ConnectionsPanel({ owner, repo, branch, defaultBranch }:
       elevation={0}
       sx={{
         width: "100%",
-        height: 380,
+        height: layout === "dock" ? 380 : "100%",
         display: "flex",
         flexDirection: "column",
         border: "1px solid #262d38",
@@ -246,6 +268,37 @@ export default function ConnectionsPanel({ owner, repo, branch, defaultBranch }:
             <RefreshIcon fontSize="small" />
           </IconButton>
         </Tooltip>
+        <Tooltip title="Mode d'affichage du graphe">
+          <IconButton
+            size="small"
+            onClick={(e) => setLayoutMenuAnchor(e.currentTarget)}
+            aria-label="Mode d'affichage du graphe"
+          >
+            <ViewQuiltIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Menu
+          anchorEl={layoutMenuAnchor}
+          open={layoutMenuAnchor !== null}
+          onClose={() => setLayoutMenuAnchor(null)}
+          anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+          transformOrigin={{ vertical: "top", horizontal: "right" }}
+        >
+          {GRAPH_LAYOUTS.map((l) => (
+            <MenuItem
+              key={l.id}
+              selected={l.id === layout}
+              onClick={() => {
+                setLayoutMenuAnchor(null);
+                onLayoutChange?.(l.id);
+              }}
+            >
+              <ListItemIcon>{l.icon}</ListItemIcon>
+              <ListItemText primary={l.label} slotProps={{ primary: { variant: "body2" } }} />
+              {l.id === layout && <CheckIcon fontSize="small" sx={{ ml: 1 }} />}
+            </MenuItem>
+          ))}
+        </Menu>
       </Box>
 
       {analysis?.frameworks.length ? (
