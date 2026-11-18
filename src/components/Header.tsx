@@ -13,8 +13,14 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import KeyOffIcon from "@mui/icons-material/KeyOff";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import InputLabel from "@mui/material/InputLabel";
+import Select from "@mui/material/Select";
+import MenuItem from "@mui/material/MenuItem";
 import logoWhite from "../assets/logo-white.png";
 import { getRateLimit, getToken, setToken, subscribeRateLimit } from "../api/github";
+import { AI_PROVIDERS, aiComplete, getAiKey, getAiProvider, getProvider, setAiKey, setAiProvider } from "../api/ai";
+import type { AiProviderId } from "../api/ai";
 
 export default function Header() {
   const [rate, setRate] = useState(getRateLimit());
@@ -22,7 +28,17 @@ export default function Header() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draftToken, setDraftToken] = useState("");
   const [hasToken, setHasToken] = useState(!!getToken());
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [aiProvider, setAiProviderState] = useState<AiProviderId>(getAiProvider() || "mistral");
+  const [aiKeyDraft, setAiKeyDraft] = useState("");
+  const [hasAi, setHasAi] = useState(!!getAiKey());
+  const [aiTest, setAiTest] = useState<{ state: "idle" | "loading" | "ok" | "error"; msg: string }>({
+    state: "idle",
+    msg: "",
+  });
   const navigate = useNavigate();
+
+  const currentProvider = getProvider(aiProvider) ?? AI_PROVIDERS[0];
 
   useEffect(() => subscribeRateLimit(() => setRate(getRateLimit())), []);
 
@@ -52,6 +68,38 @@ export default function Header() {
     setDialogOpen(true);
   }
 
+  function openAiDialog() {
+    setAiKeyDraft("");
+    setAiTest({ state: "idle", msg: "" });
+    setAiDialogOpen(true);
+  }
+
+  function saveAiKey() {
+    setAiProvider(aiProvider);
+    setAiKey(aiKeyDraft);
+    setHasAi(!!aiKeyDraft.trim() || !!getAiKey());
+    setAiDialogOpen(false);
+  }
+
+  function removeAiKey() {
+    setAiKey("");
+    setHasAi(false);
+    setAiKeyDraft("");
+  }
+
+  async function testAiKey() {
+    setAiTest({ state: "loading", msg: "" });
+    try {
+      const reply = await aiComplete([{ role: "user", content: "Réponds uniquement : OK" }], {
+        provider: aiProvider,
+        key: aiKeyDraft.trim() || getAiKey(),
+      });
+      setAiTest({ state: "ok", msg: `Le modèle répond : ${reply.slice(0, 80)}` });
+    } catch (e) {
+      setAiTest({ state: "error", msg: e instanceof Error ? e.message : "Test impossible" });
+    }
+  }
+
   return (
     <header className="site-header">
       <Link to="/" className="logo">
@@ -77,6 +125,14 @@ export default function Header() {
       <Tooltip title={hasToken ? "Gérer votre token GitHub (actif)" : "Ajouter un token GitHub (5 000 req/h)"}>
         <IconButton size="small" onClick={openDialog} color={hasToken ? "success" : "default"} aria-label="Token GitHub">
           {hasToken ? <VpnKeyIcon fontSize="small" /> : <KeyOffIcon fontSize="small" />}
+        </IconButton>
+      </Tooltip>
+
+      <Tooltip
+        title={hasAi ? `IA active : ${getProvider(getAiProvider() ?? "")?.label ?? "—"} · gérer` : "Ajouter une clé API IA (Mistral, OpenAI, DeepSeek, Claude, Gemini)"}
+      >
+        <IconButton size="small" onClick={openAiDialog} color={hasAi ? "success" : "default"} aria-label="Clé API IA">
+          <AutoAwesomeIcon fontSize="small" />
         </IconButton>
       </Tooltip>
 
@@ -119,6 +175,92 @@ export default function Header() {
           {hasToken && <Button color="error" onClick={removeToken}>Retirer le token</Button>}
           <Button onClick={() => setDialogOpen(false)}>Annuler</Button>
           <Button variant="contained" onClick={saveToken} disabled={!draftToken.trim()}>
+            Enregistrer
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={aiDialogOpen} onClose={() => setAiDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Clé API IA</DialogTitle>
+        <DialogContent>
+          <DialogContentText component="div" sx={{ mb: 2 }}>
+            <Box component="p" sx={{ mt: 0, mb: 1 }}>
+              Choisissez un fournisseur et collez votre clé API. Elle est stockée <strong>uniquement dans votre
+              navigateur</strong> (localStorage) et n'est envoyée <strong>qu'au fournisseur choisi</strong>.
+            </Box>
+          </DialogContentText>
+          <InputLabel id="ai-provider-label" sx={{ fontSize: 13, mb: 0.5 }}>
+            Fournisseur
+          </InputLabel>
+          <Select
+            labelId="ai-provider-label"
+            fullWidth
+            value={aiProvider}
+            onChange={(e) => {
+              setAiProviderState(e.target.value as AiProviderId);
+              setAiTest({ state: "idle", msg: "" });
+            }}
+            size="small"
+            sx={{ mb: 2 }}
+          >
+            {AI_PROVIDERS.map((p) => (
+              <MenuItem key={p.id} value={p.id}>
+                {p.label}
+              </MenuItem>
+            ))}
+          </Select>
+          <TextField
+            autoFocus
+            fullWidth
+            type="password"
+            label={hasAi ? `Nouvelle clé (remplace la clé ${getProvider(getAiProvider() ?? "")?.label ?? ""})` : `Clé API ${currentProvider.label}`}
+            placeholder={currentProvider.keyHint}
+            value={aiKeyDraft}
+            onChange={(e) => {
+              setAiKeyDraft(e.target.value);
+              setAiTest({ state: "idle", msg: "" });
+            }}
+            helperText={
+              hasAi
+                ? "Une clé est active. Utilisez « Retirer » pour la désactiver."
+                : "Modèle par défaut : " + currentProvider.defaultModel
+            }
+            sx={{ mb: 1 }}
+          />
+          <Box component="p" sx={{ m: 0, fontSize: 13 }}>
+            Obtenez une clé sur{" "}
+            <Box
+              component="a"
+              href={currentProvider.keyUrl}
+              target="_blank"
+              rel="noreferrer"
+              sx={{ color: "primary.main" }}
+            >
+              {currentProvider.keyUrl.replace(/^https:\/\//, "")}
+            </Box>
+            .
+          </Box>
+          {aiTest.state !== "idle" && (
+            <Box
+              component="p"
+              sx={{
+                m: 0,
+                mt: 1.5,
+                fontSize: 13,
+                color: aiTest.state === "ok" ? "success.main" : aiTest.state === "error" ? "error.main" : "text.secondary",
+              }}
+            >
+              {aiTest.state === "loading" ? "Test en cours…" : aiTest.msg}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          {hasAi && <Button color="error" onClick={removeAiKey}>Retirer la clé</Button>}
+          <Button onClick={testAiKey} disabled={aiTest.state === "loading" || (!aiKeyDraft.trim() && !hasAi)}>
+            Tester
+          </Button>
+          <Button onClick={() => setAiDialogOpen(false)}>Annuler</Button>
+          <Button variant="contained" onClick={saveAiKey} disabled={!aiKeyDraft.trim()}>
             Enregistrer
           </Button>
         </DialogActions>
