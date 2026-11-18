@@ -40,6 +40,13 @@ export default function Header() {
 
   const currentProvider = getProvider(aiProvider) ?? AI_PROVIDERS[0];
 
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
   useEffect(() => subscribeRateLimit(() => setRate(getRateLimit())), []);
 
   const low = rate.remaining !== null && rate.remaining <= (rate.authenticated ? 500 : 10);
@@ -120,6 +127,10 @@ export default function Header() {
         {rate.remaining !== null
           ? `API : ${rate.remaining}/${rate.limit} req${rate.authenticated ? " 🔑" : ""}`
           : "API GitHub · 2026-03-10"}
+      </span>
+
+      <span className="clock-pill" aria-label="Heure locale">
+        🕐 {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
       </span>
 
       <Tooltip title={hasToken ? "Gérer votre token GitHub (actif)" : "Ajouter un token GitHub (5 000 req/h)"}>
