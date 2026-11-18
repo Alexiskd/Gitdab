@@ -9,6 +9,7 @@ import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
 import GitGraphPanel from "../components/graph/GitGraphPanel";
+import ConnectionsPanel from "../components/graph/ConnectionsPanel";
 import Fab from "@mui/material/Fab";
 import Tooltip from "@mui/material/Tooltip";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
@@ -150,6 +151,12 @@ export default function RepoPage() {
             repo={repo}
             defaultBranch={repoData.default_branch}
             onClose={() => setGraphOpen(false)}
+          />
+          <ConnectionsPanel
+            owner={owner}
+            repo={repo}
+            branch={branch}
+            defaultBranch={repoData.default_branch}
           />
         </div>
       )}
