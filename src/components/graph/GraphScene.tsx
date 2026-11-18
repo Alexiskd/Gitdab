@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { ReactNode } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import type { ReactNode, RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, Line, OrbitControls, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 import type { CommitListResponse, Branch, BranchListResponse, PullListResponse, PullItem } from "../../api/github";
@@ -41,6 +41,11 @@ export interface BranchInfo {
   name: string;
   isDefault: boolean;
   shas: string[];
+}
+
+export interface GraphApi {
+  zoom: (factor: number) => void;
+  reset: () => void;
 }
 
 export function computeLayout(commits: ParsedCommit[]): {
@@ -189,6 +194,40 @@ export function computePositions(
   }
 
   return positions;
+}
+
+function ApiBridge({ apiRef, centerY, camZ }: {
+  apiRef: RefObject<GraphApi | null>;
+  centerY: number;
+  camZ: number;
+}) {
+  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; update(): void } | null;
+  const camera = useThree((st) => st.camera);
+  const latest = useRef({ centerY, camZ });
+  latest.current = { centerY, camZ };
+
+  useEffect(() => {
+    if (!controls) return;
+    apiRef.current = {
+      zoom: (factor: number) => {
+        const target = controls.target;
+        const offset = camera.position.clone().sub(target).multiplyScalar(factor);
+        offset.setLength(Math.min(200, Math.max(5, offset.length())));
+        camera.position.copy(target).add(offset);
+        controls.update();
+      },
+      reset: () => {
+        camera.position.set(0, latest.current.centerY, latest.current.camZ);
+        controls.target.set(0, latest.current.centerY, 0);
+        controls.update();
+      },
+    };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [controls, camera, apiRef]);
+
+  return null;
 }
 
 function KeyOrbit({ centerY, camZ }: { centerY: number; camZ: number }) {
@@ -439,7 +478,7 @@ function PRRibbon({ from, to, onClick }: { from: THREE.Vector3; to: THREE.Vector
   );
 }
 
-export default function GraphScene({ commits, layout, headByBranch, prs, branchInfos, defaultBranch, mode, showAvatars, selected, onSelect }: {
+export default function GraphScene({ commits, layout, headByBranch, prs, branchInfos, defaultBranch, mode, showAvatars, selected, onSelect, apiRef }: {
   commits: ParsedCommit[];
   layout: { nodes: Map<string, GraphNode>; laneCount: number };
   headByBranch: Map<string, string>;
@@ -450,6 +489,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
   showAvatars: boolean;
   selected: string | null;
   onSelect: (sha: string | null) => void;
+  apiRef?: RefObject<GraphApi | null>;
 }) {
   const positions = useMemo(
     () => computePositions(commits, layout, branchInfos, mode),
@@ -504,6 +544,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
         />
       )}
 
+      {apiRef && <ApiBridge apiRef={apiRef} centerY={stats.center.y} camZ={Math.max(15, stats.radius * 2.05)} />}
       <KeyOrbit centerY={stats.center.y} camZ={camZ} />
       <FloatingGroup>
         {commits.map((c) => {

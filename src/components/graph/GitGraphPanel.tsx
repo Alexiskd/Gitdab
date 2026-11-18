@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
@@ -16,13 +17,64 @@ import ViewInArIcon from "@mui/icons-material/ViewInAr";
 import FaceIcon from "@mui/icons-material/Face";
 import FaceOutlinedIcon from "@mui/icons-material/FaceOutlined";
 import KeyboardIcon from "@mui/icons-material/Keyboard";
+import ZoomInIcon from "@mui/icons-material/ZoomIn";
+import ZoomOutIcon from "@mui/icons-material/ZoomOut";
+import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 import GraphScene, { computeLayout, loadGraphData, GRAPH_MODES } from "./GraphScene";
-import type { GraphMode, ParsedCommit } from "./GraphScene";
+import type { GraphApi, GraphMode, ParsedCommit } from "./GraphScene";
 import type { PullItem } from "../../api/github";
 
 const LANE_COLORS = ["#58a6ff", "#3fb950", "#d29922", "#f778ba", "#a371f7", "#39c5cf", "#ff9532", "#79c0ff"];
 
 const laneColor = (lane: number) => LANE_COLORS[lane % LANE_COLORS.length];
+
+function HoldButton({ tooltip, icon, onHold, onRelease, ariaLabel }: {
+  tooltip: string;
+  icon: ReactNode;
+  onHold: () => void;
+  onRelease: () => void;
+  ariaLabel: string;
+}) {
+  const timer = useRef<number | null>(null);
+
+  const start = useCallback(() => {
+    onHold();
+    timer.current = window.setInterval(onHold, 120);
+  }, [onHold]);
+
+  const stop = useCallback(() => {
+    if (timer.current !== null) {
+      window.clearInterval(timer.current);
+      timer.current = null;
+    }
+    onRelease();
+  }, [onRelease]);
+
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearInterval(timer.current);
+  }, []);
+
+  return (
+    <Tooltip title={tooltip} placement="left">
+      <IconButton
+        size="small"
+        aria-label={ariaLabel}
+        onPointerDown={start}
+        onPointerUp={stop}
+        onPointerLeave={stop}
+        onPointerCancel={stop}
+        sx={{
+          bgcolor: "rgba(6, 12, 20, 0.85)",
+          border: "1px solid #30363d",
+          backdropFilter: "blur(4px)",
+          "&:hover": { bgcolor: "rgba(22, 27, 34, 0.95)" },
+        }}
+      >
+        {icon}
+      </IconButton>
+    </Tooltip>
+  );
+}
 
 export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
   owner: string;
@@ -39,6 +91,7 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
   const [mode, setMode] = useState<GraphMode>("tree");
   const [showAvatars, setShowAvatars] = useState(true);
   const [modeMenuAnchor, setModeMenuAnchor] = useState<null | HTMLElement>(null);
+  const apiRef = useRef<GraphApi | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -160,6 +213,7 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
             showAvatars={showAvatars}
             selected={selected}
             onSelect={setSelected}
+            apiRef={apiRef}
           />
           <Box
             sx={{
@@ -196,6 +250,47 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
                 width: "fit-content",
               }}
             />
+          </Box>
+
+          <Box
+            sx={{
+              position: "absolute",
+              right: 10,
+              bottom: 10,
+              display: "flex",
+              flexDirection: "column",
+              gap: 0.5,
+            }}
+          >
+            <HoldButton
+              tooltip="Zoom avant (clic maintenu : zoom continu)"
+              ariaLabel="Zoom avant"
+              icon={<ZoomInIcon fontSize="small" />}
+              onHold={() => apiRef.current?.zoom(0.88)}
+              onRelease={() => {}}
+            />
+            <HoldButton
+              tooltip="Zoom arrière (clic maintenu : zoom continu)"
+              ariaLabel="Zoom arrière"
+              icon={<ZoomOutIcon fontSize="small" />}
+              onHold={() => apiRef.current?.zoom(1.14)}
+              onRelease={() => {}}
+            />
+            <Tooltip title="Recentrer la vue" placement="left">
+              <IconButton
+                size="small"
+                aria-label="Recentrer"
+                onClick={() => apiRef.current?.reset()}
+                sx={{
+                  bgcolor: "rgba(6, 12, 20, 0.85)",
+                  border: "1px solid #30363d",
+                  backdropFilter: "blur(4px)",
+                  "&:hover": { bgcolor: "rgba(22, 27, 34, 0.95)" },
+                }}
+              >
+                <CenterFocusStrongIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
           </Box>
         </Box>
       )}
