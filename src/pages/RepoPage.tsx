@@ -66,7 +66,8 @@ export default function RepoPage() {
   };
 
   return (
-    <div>
+    <div className="repo-shell">
+      <div className="repo-main">
       <div className="repo-crumbs" style={{ marginBottom: 8, fontSize: 18 }}>
         <Link to={`/${owner}`}>{owner}</Link>
         <span className="muted">/</span>
@@ -140,13 +141,17 @@ export default function RepoPage() {
         </Tooltip>
       )}
 
+      </div>
+
       {graphOpen && (
-        <GitGraphPanel
-          owner={owner}
-          repo={repo}
-          defaultBranch={repoData.default_branch}
-          onClose={() => setGraphOpen(false)}
-        />
+        <div className="graph-side">
+          <GitGraphPanel
+            owner={owner}
+            repo={repo}
+            defaultBranch={repoData.default_branch}
+            onClose={() => setGraphOpen(false)}
+          />
+        </div>
       )}
     </div>
   );

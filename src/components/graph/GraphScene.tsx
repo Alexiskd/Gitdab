@@ -478,7 +478,7 @@ function PRRibbon({ from, to, onClick }: { from: THREE.Vector3; to: THREE.Vector
   );
 }
 
-export default function GraphScene({ commits, layout, headByBranch, prs, branchInfos, defaultBranch, mode, showAvatars, selected, onSelect, apiRef }: {
+export default function GraphScene({ commits, layout, headByBranch, prs, branchInfos, defaultBranch, mode, showAvatars, showCommits, showPRs, showLabels, selected, onSelect, apiRef }: {
   commits: ParsedCommit[];
   layout: { nodes: Map<string, GraphNode>; laneCount: number };
   headByBranch: Map<string, string>;
@@ -487,6 +487,9 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
   defaultBranch: string;
   mode: GraphMode;
   showAvatars: boolean;
+  showCommits: boolean;
+  showPRs: boolean;
+  showLabels: boolean;
   selected: string | null;
   onSelect: (sha: string | null) => void;
   apiRef?: RefObject<GraphApi | null>;
@@ -547,7 +550,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
       {apiRef && <ApiBridge apiRef={apiRef} centerY={stats.center.y} camZ={Math.max(15, stats.radius * 2.05)} />}
       <KeyOrbit centerY={stats.center.y} camZ={camZ} />
       <FloatingGroup>
-        {commits.map((c) => {
+        {showCommits && commits.map((c) => {
           const node = layout.nodes.get(c.sha);
           const pos = positions.get(c.sha);
           if (!node || !pos) return null;
@@ -563,7 +566,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
           );
         })}
 
-        {commits.flatMap((c) => {
+        {showCommits && commits.flatMap((c) => {
           const childNode = layout.nodes.get(c.sha);
           const childPos = positions.get(c.sha);
           if (!childNode || !childPos) return [];
@@ -582,7 +585,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
             ));
         })}
 
-        {mode === "tree" && <TrunkSpline shas={trunkShas} positions={positions} />}
+        {showCommits && mode === "tree" && <TrunkSpline shas={trunkShas} positions={positions} />}
 
         {[...headByBranch.entries()].map(([branch, sha]) => {
           const node = layout.nodes.get(sha);
@@ -592,13 +595,15 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
           const color = isDefault ? TRUNK_COLOR : laneColor(node.lane);
           return (
             <group key={branch}>
-              <HeadRing position={pos} color={color} double={isDefault} />
-              <NodeTag
-                position={pos.clone().add(new THREE.Vector3(0, 0.6, 0))}
-                label={branch}
-                color={color}
-                isDefault={isDefault}
-              />
+              {showCommits && <HeadRing position={pos} color={color} double={isDefault} />}
+              {showLabels && (
+                <NodeTag
+                  position={pos.clone().add(new THREE.Vector3(0, 0.6, 0))}
+                  label={branch}
+                  color={color}
+                  isDefault={isDefault}
+                />
+              )}
             </group>
           );
         })}
@@ -624,7 +629,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
             );
           })}
 
-        {prs.map((pr) => {
+        {showPRs && prs.map((pr) => {
           const headPos = positions.get(pr.head.sha);
           const basePos = positions.get(pr.base.sha);
           if (!headPos || !basePos) return null;

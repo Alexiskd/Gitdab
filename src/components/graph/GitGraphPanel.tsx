@@ -4,19 +4,21 @@ import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import Chip from "@mui/material/Chip";
 import MenuItem from "@mui/material/MenuItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Checkbox from "@mui/material/Checkbox";
+import Divider from "@mui/material/Divider";
 import Menu from "@mui/material/Menu";
-import Tooltip from "@mui/material/Tooltip";
 import Link from "@mui/material/Link";
+import Badge from "@mui/material/Badge";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import CloseIcon from "@mui/icons-material/Close";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
-import FaceIcon from "@mui/icons-material/Face";
-import FaceOutlinedIcon from "@mui/icons-material/FaceOutlined";
-import KeyboardIcon from "@mui/icons-material/Keyboard";
+import TuneIcon from "@mui/icons-material/Tune";
 import ZoomInIcon from "@mui/icons-material/ZoomIn";
 import ZoomOutIcon from "@mui/icons-material/ZoomOut";
 import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
@@ -27,6 +29,41 @@ import type { PullItem } from "../../api/github";
 const LANE_COLORS = ["#58a6ff", "#3fb950", "#d29922", "#f778ba", "#a371f7", "#39c5cf", "#ff9532", "#79c0ff"];
 
 const laneColor = (lane: number) => LANE_COLORS[lane % LANE_COLORS.length];
+
+const LAYER_ITEMS = [
+  { key: "commits", label: "Commits & branches" },
+  { key: "prs", label: "Pull requests" },
+  { key: "avatars", label: "Utilisateurs (avatars)" },
+  { key: "labels", label: "Étiquettes de branches" },
+  { key: "legend", label: "Légende" },
+  { key: "branchChips", label: "Liste des branches" },
+  { key: "help", label: "Aide clavier" },
+  { key: "card", label: "Fiche du commit sélectionné" },
+] as const;
+
+type LayerKey = (typeof LAYER_ITEMS)[number]["key"];
+type Layers = Record<LayerKey, boolean>;
+
+const ALL_ON: Layers = {
+  commits: true,
+  prs: true,
+  avatars: true,
+  labels: true,
+  legend: true,
+  branchChips: true,
+  help: true,
+  card: true,
+};
+const ALL_OFF: Layers = {
+  commits: false,
+  prs: false,
+  avatars: false,
+  labels: false,
+  legend: false,
+  branchChips: false,
+  help: false,
+  card: false,
+};
 
 function HoldButton({ tooltip, icon, onHold, onRelease, ariaLabel }: {
   tooltip: string;
@@ -64,10 +101,10 @@ function HoldButton({ tooltip, icon, onHold, onRelease, ariaLabel }: {
         onPointerLeave={stop}
         onPointerCancel={stop}
         sx={{
-          bgcolor: "rgba(6, 12, 20, 0.85)",
-          border: "1px solid #30363d",
-          backdropFilter: "blur(4px)",
-          "&:hover": { bgcolor: "rgba(22, 27, 34, 0.95)" },
+          bgcolor: "rgba(6, 12, 20, 0.88)",
+          border: "1px solid #2d3744",
+          backdropFilter: "blur(6px)",
+          "&:hover": { bgcolor: "rgba(22, 27, 34, 0.95)", borderColor: "#4a90d9" },
         }}
       >
         {icon}
@@ -89,7 +126,8 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [mode, setMode] = useState<GraphMode>("tree");
-  const [showAvatars, setShowAvatars] = useState(true);
+  const [layers, setLayers] = useState<Layers>(ALL_ON);
+  const [layersMenuAnchor, setLayersMenuAnchor] = useState<null | HTMLElement>(null);
   const [modeMenuAnchor, setModeMenuAnchor] = useState<null | HTMLElement>(null);
   const apiRef = useRef<GraphApi | null>(null);
 
@@ -110,28 +148,56 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
   const layout = useMemo(() => (commits ? computeLayout(commits) : null), [commits]);
   const selectedCommit = selected && commits ? commits.find((c) => c.sha === selected) ?? null : null;
   const currentModeLabel = GRAPH_MODES.find((m) => m.id === mode)?.label ?? mode;
+  const hiddenCount = LAYER_ITEMS.filter((i) => !layers[i.key]).length;
+  const setLayer = (key: LayerKey, value: boolean) => setLayers((l) => ({ ...l, [key]: value }));
+  const toggleLayer = (key: LayerKey) => setLayer(key, !layers[key]);
 
   return (
     <Paper
-      elevation={16}
+      elevation={0}
       sx={{
-        position: "fixed",
-        top: 65,
-        right: 14,
-        zIndex: 1200,
-        width: 500,
-        maxWidth: "calc(100vw - 28px)",
-        height: "min(52vh, 520px)",
-        minHeight: 380,
+        width: "100%",
+        height: { xs: 520, md: "calc(100vh - 88px)" },
+        minHeight: 430,
         display: "flex",
         flexDirection: "column",
-        border: "1px solid #30363d",
+        border: "1px solid #262d38",
+        borderRadius: 2,
         overflow: "hidden",
-        backdropFilter: "blur(8px)",
+        bgcolor: "rgba(13, 17, 23, 0.97)",
+        backgroundImage: "none",
+        boxShadow: "0 10px 32px rgba(0, 0, 0, 0.45)",
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, px: 1.5, py: 1, borderBottom: "1px solid #30363d" }}>
-        <Box component="span" sx={{ color: "success.main", fontSize: 18, lineHeight: 1 }}>⑂</Box>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          px: 1.25,
+          py: 0.9,
+          borderBottom: "1px solid #262d38",
+          background: "linear-gradient(180deg, rgba(63, 185, 80, 0.1), rgba(63, 185, 80, 0) 70%)",
+        }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 27,
+            height: 27,
+            borderRadius: 1,
+            flexShrink: 0,
+            bgcolor: "rgba(63, 185, 80, 0.14)",
+            border: "1px solid rgba(63, 185, 80, 0.45)",
+            color: "success.main",
+            fontSize: 15,
+            lineHeight: 1,
+          }}
+        >
+          ⑂
+        </Box>
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700, lineHeight: 1.2 }}>
             Graphe Git 3D
@@ -141,15 +207,59 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
           </Typography>
         </Box>
 
-        <Tooltip title={`Afficher les utilisateurs (avatars) : ${showAvatars ? "activé" : "désactivé"}`}>
-          <IconButton size="small" onClick={() => setShowAvatars((v) => !v)} color={showAvatars ? "success" : "default"}>
-            {showAvatars ? <FaceIcon fontSize="small" /> : <FaceOutlinedIcon fontSize="small" />}
-          </IconButton>
-        </Tooltip>
+        <Badge
+          color="warning"
+          badgeContent={hiddenCount}
+          invisible={hiddenCount === 0}
+          anchorOrigin={{ vertical: "top", horizontal: "right" }}
+        >
+          <Tooltip title="Afficher / masquer les éléments du graphe">
+            <IconButton
+              size="small"
+              onClick={(e) => setLayersMenuAnchor(e.currentTarget)}
+              aria-haspopup="true"
+              color={hiddenCount > 0 ? "warning" : "default"}
+            >
+              <TuneIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Badge>
+        <Menu
+          anchorEl={layersMenuAnchor}
+          open={layersMenuAnchor !== null}
+          onClose={() => setLayersMenuAnchor(null)}
+          anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        >
+          <Box sx={{ px: 1.5, py: 0.75 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 0.6 }}>
+              ÉLÉMENTS AFFICHÉS
+            </Typography>
+          </Box>
+          <MenuItem dense onClick={() => setLayers(ALL_ON)}>
+            <ListItemIcon sx={{ minWidth: 34 }}>
+              <Checkbox size="small" checked={LAYER_ITEMS.every((i) => layers[i.key])} tabIndex={-1} disableRipple edge="start" />
+            </ListItemIcon>
+            Tout afficher
+          </MenuItem>
+          <MenuItem dense onClick={() => setLayers(ALL_OFF)}>
+            <ListItemIcon sx={{ minWidth: 34 }}>
+              <Checkbox size="small" checked={LAYER_ITEMS.every((i) => !layers[i.key])} tabIndex={-1} disableRipple edge="start" />
+            </ListItemIcon>
+            Tout masquer
+          </MenuItem>
+          <Divider />
+          {LAYER_ITEMS.map((item) => (
+            <MenuItem key={item.key} dense onClick={() => toggleLayer(item.key)}>
+              <ListItemIcon sx={{ minWidth: 34 }}>
+                <Checkbox size="small" checked={layers[item.key]} tabIndex={-1} disableRipple edge="start" />
+              </ListItemIcon>
+              <ListItemText primary={item.label} slotProps={{ primary: { variant: "body2" } }} />
+            </MenuItem>
+          ))}
+        </Menu>
 
-        <Tooltip title="Forme 3D du graphe · ← ↑ → ↓ : orbiter autour du graphe · Home : recentrer">
+        <Tooltip title={`Forme 3D du graphe · ← ↑ → ↓ : orbiter autour du graphe · Home : recentrer`}>
           <IconButton size="small" onClick={(e) => setModeMenuAnchor(e.currentTarget)} aria-haspopup="true">
-            <KeyboardIcon fontSize="small" sx={{ mr: -0.75 }} />
             <ViewInArIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -159,6 +269,11 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
           onClose={() => setModeMenuAnchor(null)}
           anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         >
+          <Box sx={{ px: 1.5, py: 0.75 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 0.6 }}>
+              FORME 3D
+            </Typography>
+          </Box>
           {GRAPH_MODES.map((m) => (
             <MenuItem
               key={m.id}
@@ -168,10 +283,10 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
                 setModeMenuAnchor(null);
               }}
             >
-              <ListItemIcon sx={{ minWidth: 30 }}>
+              <ListItemIcon sx={{ minWidth: 34 }}>
                 <ViewInArIcon fontSize="small" sx={{ opacity: m.id === mode ? 1 : 0.45 }} />
               </ListItemIcon>
-              {m.label}
+              <ListItemText primary={m.label} slotProps={{ primary: { variant: "body2" } }} />
             </MenuItem>
           ))}
         </Menu>
@@ -210,47 +325,53 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
             branchInfos={branchInfos}
             defaultBranch={defaultBranch}
             mode={mode}
-            showAvatars={showAvatars}
+            showAvatars={layers.avatars}
+            showCommits={layers.commits}
+            showPRs={layers.prs}
+            showLabels={layers.labels}
             selected={selected}
             onSelect={setSelected}
             apiRef={apiRef}
           />
-          <Box
-            sx={{
-              position: "absolute",
-              left: 10,
-              top: 10,
-              display: "flex",
-              flexDirection: "column",
-              gap: 0.5,
-              pointerEvents: "none",
-            }}
-          >
-            <Chip
-              size="small"
-              label={`${prs.length} PR${prs.length > 1 ? "s" : ""} ouverte${prs.length > 1 ? "s" : ""}`}
+
+          {layers.legend && (
+            <Box
               sx={{
-                bgcolor: "rgba(219,97,162,0.15)",
-                color: "#ff9bce",
-                border: "1px solid #db61a2",
-                fontFamily: "monospace",
-                fontSize: 11,
-                width: "fit-content",
+                position: "absolute",
+                left: 10,
+                top: 10,
+                display: "flex",
+                flexDirection: "column",
+                gap: 0.5,
+                pointerEvents: "none",
               }}
-            />
-            <Chip
-              size="small"
-              label="★ branche principale"
-              sx={{
-                bgcolor: "rgba(227,179,65,0.1)",
-                color: "#e3b341",
-                border: "1px solid #e3b341",
-                fontFamily: "monospace",
-                fontSize: 11,
-                width: "fit-content",
-              }}
-            />
-          </Box>
+            >
+              <Chip
+                size="small"
+                label={`${prs.length} PR${prs.length > 1 ? "s" : ""} ouverte${prs.length > 1 ? "s" : ""}`}
+                sx={{
+                  bgcolor: "rgba(219, 97, 162, 0.15)",
+                  color: "#ff9bce",
+                  border: "1px solid #db61a2",
+                  fontFamily: "monospace",
+                  fontSize: 11,
+                  width: "fit-content",
+                }}
+              />
+              <Chip
+                size="small"
+                label="★ branche principale"
+                sx={{
+                  bgcolor: "rgba(227, 179, 65, 0.1)",
+                  color: "#e3b341",
+                  border: "1px solid #e3b341",
+                  fontFamily: "monospace",
+                  fontSize: 11,
+                  width: "fit-content",
+                }}
+              />
+            </Box>
+          )}
 
           <Box
             sx={{
@@ -282,10 +403,10 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
                 aria-label="Recentrer"
                 onClick={() => apiRef.current?.reset()}
                 sx={{
-                  bgcolor: "rgba(6, 12, 20, 0.85)",
-                  border: "1px solid #30363d",
-                  backdropFilter: "blur(4px)",
-                  "&:hover": { bgcolor: "rgba(22, 27, 34, 0.95)" },
+                  bgcolor: "rgba(6, 12, 20, 0.88)",
+                  border: "1px solid #2d3744",
+                  backdropFilter: "blur(6px)",
+                  "&:hover": { bgcolor: "rgba(22, 27, 34, 0.95)", borderColor: "#4a90d9" },
                 }}
               >
                 <CenterFocusStrongIcon fontSize="small" />
@@ -295,8 +416,8 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
         </Box>
       )}
 
-      {selectedCommit && (
-        <Box sx={{ borderTop: "1px solid #30363d", px: 1.5, py: 1.25, bgcolor: "rgba(1, 4, 9, 0.85)" }}>
+      {layers.card && selectedCommit && (
+        <Box sx={{ borderTop: "1px solid #262d38", px: 1.5, py: 1.25, bgcolor: "rgba(1, 4, 9, 0.85)" }}>
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
             {selectedCommit.authorAvatar && (
               <Box
@@ -314,7 +435,7 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
                 <Chip
                   size="small"
                   label={selectedCommit.sha.slice(0, 7)}
-                  sx={{ bgcolor: "#161b22", border: "1px solid #30363d", color: "text.secondary", fontFamily: "monospace" }}
+                  sx={{ bgcolor: "#161b22", border: "1px solid #262d38", color: "text.secondary", fontFamily: "monospace" }}
                 />
                 <Typography variant="caption" color="text.secondary">
                   {selectedCommit.author}
@@ -335,32 +456,41 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
         </Box>
       )}
 
-      <Box sx={{ px: 1.5, py: 0.75, display: "flex", gap: 1, overflowX: "auto", flexShrink: 0 }}>
-        {[...headByBranch.entries()].map(([branch, sha]) => {
-          const node = layout?.nodes.get(sha);
-          const isDefault = branch === defaultBranch;
-          return (
-            <Chip
-              key={branch}
-              size="small"
-              label={`${isDefault ? "★ " : ""}${branch}`}
-              sx={{
-                bgcolor: isDefault ? "rgba(227,179,65,0.08)" : "transparent",
-                border: `1px solid ${isDefault ? "#e3b341" : laneColor(node?.lane ?? 0)}`,
-                color: isDefault ? "#e3b341" : laneColor(node?.lane ?? 0),
-                fontWeight: isDefault ? 700 : 400,
-                fontFamily: "monospace",
-                fontSize: 11,
-                flexShrink: 0,
-                "& .MuiChip-label": { px: 0.5 },
-              }}
-            />
-          );
-        })}
-      </Box>
-      <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pb: 0.75, flexShrink: 0 }}>
-        vue : {currentModeLabel} · ← ↑ → ↓ orbiter autour du graphe · Home recentrer · molette : zoom
-      </Typography>
+      {layers.branchChips && (
+        <Box sx={{ px: 1.5, pt: 0.75, display: "flex", gap: 1, overflowX: "auto", flexShrink: 0 }}>
+          {[...headByBranch.entries()].map(([branch, sha]) => {
+            const node = layout?.nodes.get(sha);
+            const isDefault = branch === defaultBranch;
+            return (
+              <Chip
+                key={branch}
+                size="small"
+                label={`${isDefault ? "★ " : ""}${branch}`}
+                sx={{
+                  bgcolor: isDefault ? "rgba(227, 179, 65, 0.08)" : "transparent",
+                  border: `1px solid ${isDefault ? "#e3b341" : laneColor(node?.lane ?? 0)}`,
+                  color: isDefault ? "#e3b341" : laneColor(node?.lane ?? 0),
+                  fontWeight: isDefault ? 700 : 400,
+                  fontFamily: "monospace",
+                  fontSize: 11,
+                  flexShrink: 0,
+                  "& .MuiChip-label": { px: 0.5 },
+                }}
+              />
+            );
+          })}
+        </Box>
+      )}
+
+      {layers.help && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ px: 1.5, py: 0.75, flexShrink: 0, display: "block" }}
+        >
+          vue : {currentModeLabel} · ← ↑ → ↓ orbiter autour du graphe · Home recentrer · molette : zoom
+        </Typography>
+      )}
     </Paper>
   );
 }
