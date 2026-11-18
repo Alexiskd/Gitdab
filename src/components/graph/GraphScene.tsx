@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { ReactNode } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import type { ReactNode, RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, Line, OrbitControls, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 import type { CommitListResponse, Branch, BranchListResponse, PullListResponse, PullItem } from "../../api/github";
@@ -41,6 +41,11 @@ export interface BranchInfo {
   name: string;
   isDefault: boolean;
   shas: string[];
+}
+
+export interface GraphApi {
+  zoom: (factor: number) => void;
+  reset: () => void;
 }
 
 export function computeLayout(commits: ParsedCommit[]): {
@@ -191,7 +196,41 @@ export function computePositions(
   return positions;
 }
 
-function KeyPanner({ panRef }: { panRef: React.RefObject<THREE.Vector3> }) {
+function ApiBridge({ apiRef, centerY, camZ }: {
+  apiRef: RefObject<GraphApi | null>;
+  centerY: number;
+  camZ: number;
+}) {
+  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; update(): void } | null;
+  const camera = useThree((st) => st.camera);
+  const latest = useRef({ centerY, camZ });
+  latest.current = { centerY, camZ };
+
+  useEffect(() => {
+    if (!controls) return;
+    apiRef.current = {
+      zoom: (factor: number) => {
+        const target = controls.target;
+        const offset = camera.position.clone().sub(target).multiplyScalar(factor);
+        offset.setLength(Math.min(200, Math.max(5, offset.length())));
+        camera.position.copy(target).add(offset);
+        controls.update();
+      },
+      reset: () => {
+        camera.position.set(0, latest.current.centerY, latest.current.camZ);
+        controls.target.set(0, latest.current.centerY, 0);
+        controls.update();
+      },
+    };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [controls, camera, apiRef]);
+
+  return null;
+}
+
+function KeyOrbit({ centerY, camZ }: { centerY: number; camZ: number }) {
   const pressed = useRef(new Set<string>());
 
   useEffect(() => {
@@ -217,27 +256,39 @@ function KeyPanner({ panRef }: { panRef: React.RefObject<THREE.Vector3> }) {
     };
   }, []);
 
-  useFrame((_, delta) => {
-    const pan = panRef.current;
-    if (!pan) return;
-    const speed = 10 * delta;
-    if (pressed.current.has("ArrowLeft")) pan.x += speed;
-    if (pressed.current.has("ArrowRight")) pan.x -= speed;
-    if (pressed.current.has("ArrowUp")) pan.y -= speed;
-    if (pressed.current.has("ArrowDown")) pan.y += speed;
-    if (pressed.current.has("Home")) pan.set(0, 0, 0);
+  useFrame((state, delta) => {
+    const controls = state.controls as unknown as { target: THREE.Vector3; update(): void } | null;
+    if (!controls?.target) return;
+    const speed = 1.15 * delta;
+    if (pressed.current.has("Home")) {
+      state.camera.position.set(0, centerY, camZ);
+      controls.target.set(0, centerY, 0);
+      controls.update();
+      return;
+    }
+    const turn = (pressed.current.has("ArrowLeft") ? 1 : 0) - (pressed.current.has("ArrowRight") ? 1 : 0);
+    const pitch = (pressed.current.has("ArrowDown") ? 1 : 0) - (pressed.current.has("ArrowUp") ? 1 : 0);
+    if (!turn && !pitch) return;
+    const target = controls.target;
+    const offset = state.camera.position.clone().sub(target);
+    const sph = new THREE.Spherical().setFromVector3(offset);
+    sph.theta += turn * speed;
+    sph.phi = Math.min(Math.PI - 0.12, Math.max(0.12, sph.phi + pitch * speed));
+    sph.makeSafe();
+    offset.setFromSpherical(sph);
+    state.camera.position.copy(target).add(offset);
+    state.camera.lookAt(target);
+    controls.update();
   });
 
   return null;
 }
 
-function FloatingGroup({ children, panRef }: { children: ReactNode; panRef: React.RefObject<THREE.Vector3> }) {
+function FloatingGroup({ children }: { children: ReactNode }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (!ref.current || !panRef.current) return;
-    ref.current.position.x = panRef.current.x;
-    ref.current.position.y = panRef.current.y + Math.sin(clock.getElapsedTime() * 0.5) * 0.18;
-    ref.current.position.z = panRef.current.z;
+    if (!ref.current) return;
+    ref.current.position.y = Math.sin(clock.getElapsedTime() * 0.5) * 0.18;
   });
   return <group ref={ref}>{children}</group>;
 }
@@ -427,7 +478,7 @@ function PRRibbon({ from, to, onClick }: { from: THREE.Vector3; to: THREE.Vector
   );
 }
 
-export default function GraphScene({ commits, layout, headByBranch, prs, branchInfos, defaultBranch, mode, showAvatars, selected, onSelect }: {
+export default function GraphScene({ commits, layout, headByBranch, prs, branchInfos, defaultBranch, mode, showAvatars, selected, onSelect, apiRef }: {
   commits: ParsedCommit[];
   layout: { nodes: Map<string, GraphNode>; laneCount: number };
   headByBranch: Map<string, string>;
@@ -438,9 +489,8 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
   showAvatars: boolean;
   selected: string | null;
   onSelect: (sha: string | null) => void;
+  apiRef?: RefObject<GraphApi | null>;
 }) {
-  const panRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
-
   const positions = useMemo(
     () => computePositions(commits, layout, branchInfos, mode),
     [commits, layout, branchInfos, mode]
@@ -494,8 +544,9 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
         />
       )}
 
-      <KeyPanner panRef={panRef} />
-      <FloatingGroup panRef={panRef}>
+      {apiRef && <ApiBridge apiRef={apiRef} centerY={stats.center.y} camZ={Math.max(15, stats.radius * 2.05)} />}
+      <KeyOrbit centerY={stats.center.y} camZ={camZ} />
+      <FloatingGroup>
         {commits.map((c) => {
           const node = layout.nodes.get(c.sha);
           const pos = positions.get(c.sha);
@@ -632,6 +683,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
         minDistance={5}
         maxDistance={200}
         target={[0, stats.center.y, 0]}
+        makeDefault
       />
     </Canvas>
   );
