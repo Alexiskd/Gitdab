@@ -68,9 +68,8 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
         zIndex: 1200,
         width: 500,
         maxWidth: "calc(100vw - 28px)",
-        height: "calc(100vh - 84px)",
-        minHeight: 400,
-        maxHeight: 940,
+        height: "min(52vh, 520px)",
+        minHeight: 380,
         display: "flex",
         flexDirection: "column",
         border: "1px solid #30363d",
@@ -95,7 +94,7 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
           </IconButton>
         </Tooltip>
 
-        <Tooltip title="Forme 3D du graphe · ← ↑ → ↓ pour déplacer · Home recentre">
+        <Tooltip title="Forme 3D du graphe · ← ↑ → ↓ : orbiter autour du graphe · Home : recentrer">
           <IconButton size="small" onClick={(e) => setModeMenuAnchor(e.currentTarget)} aria-haspopup="true">
             <KeyboardIcon fontSize="small" sx={{ mr: -0.75 }} />
             <ViewInArIcon fontSize="small" />
@@ -265,7 +264,7 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
         })}
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pb: 0.75, flexShrink: 0 }}>
-        vue : {currentModeLabel} · ← ↑ → ↓ déplacer · Home recentrer · glisser : orbiter · molette : zoom
+        vue : {currentModeLabel} · ← ↑ → ↓ orbiter autour du graphe · Home recentrer · molette : zoom
       </Typography>
     </Paper>
   );

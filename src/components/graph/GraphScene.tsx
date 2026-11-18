@@ -191,7 +191,7 @@ export function computePositions(
   return positions;
 }
 
-function KeyPanner({ panRef }: { panRef: React.RefObject<THREE.Vector3> }) {
+function KeyOrbit({ centerY, camZ }: { centerY: number; camZ: number }) {
   const pressed = useRef(new Set<string>());
 
   useEffect(() => {
@@ -217,27 +217,39 @@ function KeyPanner({ panRef }: { panRef: React.RefObject<THREE.Vector3> }) {
     };
   }, []);
 
-  useFrame((_, delta) => {
-    const pan = panRef.current;
-    if (!pan) return;
-    const speed = 10 * delta;
-    if (pressed.current.has("ArrowLeft")) pan.x += speed;
-    if (pressed.current.has("ArrowRight")) pan.x -= speed;
-    if (pressed.current.has("ArrowUp")) pan.y -= speed;
-    if (pressed.current.has("ArrowDown")) pan.y += speed;
-    if (pressed.current.has("Home")) pan.set(0, 0, 0);
+  useFrame((state, delta) => {
+    const controls = state.controls as unknown as { target: THREE.Vector3; update(): void } | null;
+    if (!controls?.target) return;
+    const speed = 1.15 * delta;
+    if (pressed.current.has("Home")) {
+      state.camera.position.set(0, centerY, camZ);
+      controls.target.set(0, centerY, 0);
+      controls.update();
+      return;
+    }
+    const turn = (pressed.current.has("ArrowLeft") ? 1 : 0) - (pressed.current.has("ArrowRight") ? 1 : 0);
+    const pitch = (pressed.current.has("ArrowDown") ? 1 : 0) - (pressed.current.has("ArrowUp") ? 1 : 0);
+    if (!turn && !pitch) return;
+    const target = controls.target;
+    const offset = state.camera.position.clone().sub(target);
+    const sph = new THREE.Spherical().setFromVector3(offset);
+    sph.theta += turn * speed;
+    sph.phi = Math.min(Math.PI - 0.12, Math.max(0.12, sph.phi + pitch * speed));
+    sph.makeSafe();
+    offset.setFromSpherical(sph);
+    state.camera.position.copy(target).add(offset);
+    state.camera.lookAt(target);
+    controls.update();
   });
 
   return null;
 }
 
-function FloatingGroup({ children, panRef }: { children: ReactNode; panRef: React.RefObject<THREE.Vector3> }) {
+function FloatingGroup({ children }: { children: ReactNode }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (!ref.current || !panRef.current) return;
-    ref.current.position.x = panRef.current.x;
-    ref.current.position.y = panRef.current.y + Math.sin(clock.getElapsedTime() * 0.5) * 0.18;
-    ref.current.position.z = panRef.current.z;
+    if (!ref.current) return;
+    ref.current.position.y = Math.sin(clock.getElapsedTime() * 0.5) * 0.18;
   });
   return <group ref={ref}>{children}</group>;
 }
@@ -439,8 +451,6 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
   selected: string | null;
   onSelect: (sha: string | null) => void;
 }) {
-  const panRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
-
   const positions = useMemo(
     () => computePositions(commits, layout, branchInfos, mode),
     [commits, layout, branchInfos, mode]
@@ -494,8 +504,8 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
         />
       )}
 
-      <KeyPanner panRef={panRef} />
-      <FloatingGroup panRef={panRef}>
+      <KeyOrbit centerY={stats.center.y} camZ={camZ} />
+      <FloatingGroup>
         {commits.map((c) => {
           const node = layout.nodes.get(c.sha);
           const pos = positions.get(c.sha);
@@ -632,6 +642,7 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
         minDistance={5}
         maxDistance={200}
         target={[0, stats.center.y, 0]}
+        makeDefault
       />
     </Canvas>
   );
