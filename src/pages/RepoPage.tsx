@@ -9,6 +9,7 @@ import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
 import ConnectionsPanel from "../components/graph/ConnectionsPanel";
+import type { GraphLayout } from "../components/graph/ConnectionsPanel";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -20,6 +21,19 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const GRAPH_LAYOUT_KEY = "gitdab_graph_layout";
+const GRAPH_LAYOUTS: GraphLayout[] = ["mini_inline", "dock", "overlay", "grand"];
+
+function initialGraphLayout(): GraphLayout {
+  try {
+    const stored = localStorage.getItem(GRAPH_LAYOUT_KEY);
+    if (stored && GRAPH_LAYOUTS.includes(stored as GraphLayout)) return stored as GraphLayout;
+  } catch {
+    /* stockage indisponible */
+  }
+  return "mini_inline";
+}
+
 export default function RepoPage() {
   const { owner = "", repo = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,6 +42,16 @@ export default function RepoPage() {
 
   const [repoData, setRepoData] = useState<Repo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [graphLayout, setGraphLayout] = useState<GraphLayout>(initialGraphLayout);
+
+  const changeGraphLayout = (l: GraphLayout) => {
+    setGraphLayout(l);
+    try {
+      localStorage.setItem(GRAPH_LAYOUT_KEY, l);
+    } catch {
+      /* stockage indisponible */
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -125,12 +149,14 @@ export default function RepoPage() {
 
       </div>
 
-      <div className="graph-side">
+      <div className={graphLayout === "dock" ? "graph-side" : `graph-slot graph-slot-${graphLayout}`}>
         <ConnectionsPanel
           owner={owner}
           repo={repo}
           branch={branch}
           defaultBranch={repoData.default_branch}
+          layout={graphLayout}
+          onLayoutChange={changeGraphLayout}
         />
       </div>
     </div>
