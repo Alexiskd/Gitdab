@@ -205,6 +205,18 @@ export interface Issue {
   labels: { name: string; color: string }[];
 }
 
+export const BINARY_EXT = /\.(png|jpe?g|gif|webp|svg|ico|zip|tar|gz|tgz|7z|rar|pdf|woff2?|ttf|eot|mp4|mp3|wav|ogg|mov|avi|bin|exe|dll|so|dylib|class|jar|wasm)$/i;
+
+export function decodeBase64(b64: string): string {
+  const bin = atob(b64.replace(/\n/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export function encodePathSegments(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
 export interface ContentEntry {
   name: string;
   path: string;
