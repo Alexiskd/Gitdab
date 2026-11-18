@@ -7,8 +7,11 @@ import CommitsTab from "../components/CommitsTab";
 import BranchesTab from "../components/BranchesTab";
 import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
-import Graph3DTab from "../components/Graph3DTab";
 import NotFound from "../components/NotFound";
+import GitGraphPanel from "../components/graph/GitGraphPanel";
+import Fab from "@mui/material/Fab";
+import Tooltip from "@mui/material/Tooltip";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -16,7 +19,6 @@ const TABS = [
   { id: "branches", label: "Branches" },
   { id: "pulls", label: "Pull requests" },
   { id: "issues", label: "Issues" },
-  { id: "graph3d", label: "Graphe 3D" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -28,6 +30,7 @@ export default function RepoPage() {
   const branch = searchParams.get("branch") ?? "";
 
   const [repoData, setRepoData] = useState<Repo | null>(null);
+  const [graphOpen, setGraphOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -122,7 +125,29 @@ export default function RepoPage() {
       )}
       {tab === "pulls" && <PullsTab owner={owner} repo={repo} />}
       {tab === "issues" && <IssuesTab owner={owner} repo={repo} />}
-      {tab === "graph3d" && <Graph3DTab owner={owner} repo={repo} defaultBranch={repoData.default_branch} />}
+
+      {!graphOpen && (
+        <Tooltip title="Ouvrir le graphe Git 3D" placement="right">
+          <Fab
+            size="small"
+            color="success"
+            aria-label="Ouvrir le graphe Git 3D"
+            onClick={() => setGraphOpen(true)}
+            sx={{ position: "fixed", top: 68, left: 16, zIndex: 1150 }}
+          >
+            <AccountTreeIcon fontSize="small" />
+          </Fab>
+        </Tooltip>
+      )}
+
+      {graphOpen && (
+        <GitGraphPanel
+          owner={owner}
+          repo={repo}
+          defaultBranch={repoData.default_branch}
+          onClose={() => setGraphOpen(false)}
+        />
+      )}
     </div>
   );
 }
