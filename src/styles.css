@@ -56,8 +56,8 @@ input:focus { outline: none; border-color: var(--accent); }
 .site-header {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 24px;
+  gap: 18px;
+  padding: 18px 28px;
   background: var(--bg-inset);
   border-bottom: 1px solid var(--border);
   position: sticky;
@@ -65,15 +65,16 @@ input:focus { outline: none; border-color: var(--accent); }
   z-index: 20;
 }
 .logo {
-  font-weight: 700;
-  font-size: 18px;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: 0.5px;
   color: var(--text);
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .logo:hover { text-decoration: none; opacity: 0.85; }
-.logo-img { height: 30px; width: auto; display: block; }
+.logo-img { height: 46px; width: auto; display: block; }
 .repo-crumbs { font-size: 16px; display: flex; gap: 6px; align-items: center; }
 .repo-crumbs a { font-weight: 600; }
 .rate-pill {
@@ -374,7 +375,7 @@ input:focus { outline: none; border-color: var(--accent); }
   width: 340px;
   flex-shrink: 0;
   position: sticky;
-  top: 62px;
+  top: 88px;
 }
 @media (max-width: 1080px) {
   .repo-shell { flex-direction: column-reverse; }
