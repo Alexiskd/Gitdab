@@ -1,21 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { gh } from "../api/github";
+import { gh, decodeBase64, BINARY_EXT } from "../api/github";
 import type { ContentEntry, Branch } from "../api/github";
+import StepViewer from "./step/StepViewer";
+import FileTree3D from "./tree/FileTree3D";
+import FileTreeFlat from "./tree/FileTreeFlat";
+import type { TreeViewMode } from "../pages/RepoPage";
 
-const BINARY_EXT = /\.(png|jpe?g|gif|webp|svg|ico|zip|tar|gz|tgz|7z|rar|pdf|woff2?|ttf|eot|mp4|mp3|wav|ogg|mov|avi|bin|exe|dll|so|dylib|class|jar|wasm)$/i;
+const STEP_EXT = /\.(step|stp)$/i;
 
-function decodeBase64(b64: string): string {
-  const bin = atob(b64.replace(/\n/g, ""));
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-export default function CodeTab({ owner, repo, branch, onBranchChange }: {
+export default function CodeTab({ owner, repo, branch, onBranchChange, treeView }: {
   owner: string;
   repo: string;
   branch: string;
   onBranchChange: (b: string) => void;
+  treeView: TreeViewMode;
 }) {
   const [params] = useSearchParams();
   const path = params.get("p") ?? "";
@@ -62,7 +61,6 @@ export default function CodeTab({ owner, repo, branch, onBranchChange }: {
   if (error) return <div className="error-box">{error}</div>;
   if (!payload) return <div className="spinner-line">Chargement du code…</div>;
 
-  const entries = payload.entries ?? [];
   const nav = (p: string) => `/${owner}/${repo}?${branch ? `branch=${branch}&` : ""}${p ? `p=${p}` : ""}`;
 
   return (
@@ -90,26 +88,35 @@ export default function CodeTab({ owner, repo, branch, onBranchChange }: {
         </span>
       </div>
 
-      <div className="list-box file-table">
-        {path && (
-          <Link className="file-row" to={nav(path.split("/").slice(0, -1).join("/"))}>
-            <span className="file-icon dir">Dir</span> ..
-          </Link>
-        )}
-        {entries.map((entry) => (
-          <Link className="file-row" key={entry.sha} to={nav(entry.path)}>
-            <span className={entry.type === "dir" ? "file-icon dir" : "file-icon file"}>
-              {entry.type === "dir" ? "Dir" : "○"}
-            </span>
-            <span>{entry.name}</span>
-            <span className="size">
-              {entry.type === "dir" ? "—" : `${Math.round(entry.size / 102.4) / 10} Ko`}
-            </span>
-          </Link>
-        ))}
-      </div>
+      {!payload.file && treeView === "3d" && (
+        <FileTree3D owner={owner} repo={repo} branch={branch} navPath={nav} />
+      )}
 
-      {payload.file && (
+      {!payload.file && treeView === "flat" && payload.entries && (
+        <FileTreeFlat entries={payload.entries} path={path} navPath={nav} />
+      )}
+
+      {payload.file && STEP_EXT.test(payload.file.name) && (
+        <div className="step-split">
+          <div className="step-panel">
+            <div className="readme-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className="file-icon file" style={{ color: "#6ea8ff" }}>◆</span>
+              Prévisualisation 3D · {payload.file.name}
+            </div>
+            <div className="step-viewer-wrap">
+              <StepViewer owner={owner} repo={repo} path={path} branch={branch} fileName={payload.file.name} />
+            </div>
+          </div>
+          <div className="readme-box step-code">
+            <div className="readme-title">{payload.file.name}</div>
+            <pre className="markdown-body">
+              <code>{payload.file.content || "(aperçu du texte indisponible — fichier trop volumineux pour un affichage texte)"}</code>
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {payload.file && !STEP_EXT.test(payload.file.name) && (
         <div className="readme-box">
           <div className="readme-title">{payload.file.name}</div>
           <pre className="markdown-body">

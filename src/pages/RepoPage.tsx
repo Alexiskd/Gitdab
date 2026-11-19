@@ -8,10 +8,7 @@ import BranchesTab from "../components/BranchesTab";
 import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
-import GitGraphPanel from "../components/graph/GitGraphPanel";
-import Fab from "@mui/material/Fab";
-import Tooltip from "@mui/material/Tooltip";
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
+import GitGraph2D from "../components/graph/GitGraph2D";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -23,6 +20,22 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+export type TreeViewMode = "3d" | "flat";
+
+const TREE_VIEW_KEY = "gitdab_tree_view";
+const TREE_VIEWS: TreeViewMode[] = ["3d", "flat"];
+
+function initialTreeView(): TreeViewMode {
+  try {
+    const stored = localStorage.getItem(TREE_VIEW_KEY);
+    if (stored && TREE_VIEWS.includes(stored as TreeViewMode)) return stored as TreeViewMode;
+  } catch {
+    /* stockage indisponible */
+  }
+  return "3d";
+}
+
+
 export default function RepoPage() {
   const { owner = "", repo = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -30,8 +43,17 @@ export default function RepoPage() {
   const branch = searchParams.get("branch") ?? "";
 
   const [repoData, setRepoData] = useState<Repo | null>(null);
-  const [graphOpen, setGraphOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [treeView, setTreeView] = useState<TreeViewMode>(initialTreeView);
+
+  const changeTreeView = (v: TreeViewMode) => {
+    setTreeView(v);
+    try {
+      localStorage.setItem(TREE_VIEW_KEY, v);
+    } catch {
+      /* stockage indisponible */
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +88,8 @@ export default function RepoPage() {
   };
 
   return (
-    <div>
+    <div className="repo-shell">
+      <div className="repo-main">
       <div className="repo-crumbs" style={{ marginBottom: 8, fontSize: 18 }}>
         <Link to={`/${owner}`}>{owner}</Link>
         <span className="muted">/</span>
@@ -104,7 +127,31 @@ export default function RepoPage() {
       </nav>
 
       {tab === "code" && (
-        <CodeTab owner={owner} repo={repo} branch={branch} onBranchChange={(b) => setBranchAndTab(b)} />
+        <>
+          <div className="tree-mode-row">
+            <div className="tree-mode-toggle" role="group" aria-label="Mode d'affichage de l'arborescence">
+              <button
+                className={treeView === "flat" ? "active" : ""}
+                onClick={() => changeTreeView("flat")}
+              >
+                2D plat
+              </button>
+              <button
+                className={treeView === "3d" ? "active" : ""}
+                onClick={() => changeTreeView("3d")}
+              >
+                3D
+              </button>
+            </div>
+          </div>
+          <CodeTab
+            owner={owner}
+            repo={repo}
+            branch={branch}
+            onBranchChange={(b) => setBranchAndTab(b)}
+            treeView={treeView}
+          />
+        </>
       )}
       {tab === "commits" && (
         <>
@@ -126,28 +173,11 @@ export default function RepoPage() {
       {tab === "pulls" && <PullsTab owner={owner} repo={repo} />}
       {tab === "issues" && <IssuesTab owner={owner} repo={repo} />}
 
-      {!graphOpen && (
-        <Tooltip title="Ouvrir le graphe Git 3D" placement="right">
-          <Fab
-            size="small"
-            color="success"
-            aria-label="Ouvrir le graphe Git 3D"
-            onClick={() => setGraphOpen(true)}
-            sx={{ position: "fixed", top: 68, right: 16, zIndex: 1150 }}
-          >
-            <AccountTreeIcon fontSize="small" />
-          </Fab>
-        </Tooltip>
-      )}
+      </div>
 
-      {graphOpen && (
-        <GitGraphPanel
-          owner={owner}
-          repo={repo}
-          defaultBranch={repoData.default_branch}
-          onClose={() => setGraphOpen(false)}
-        />
-      )}
+      <div className="graph-side">
+        <GitGraph2D owner={owner} repo={repo} branch={branch || repoData.default_branch} />
+      </div>
     </div>
   );
 }

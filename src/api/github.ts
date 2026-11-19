@@ -1,6 +1,25 @@
 const API_ROOT = "https://api.github.com";
 export const API_VERSION = "2026-03-10";
 
+const TOKEN_KEY = "gitdab_gh_token";
+
+export function getToken(): string {
+  try {
+    return localStorage.getItem(TOKEN_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setToken(token: string): void {
+  try {
+    if (token.trim()) localStorage.setItem(TOKEN_KEY, token.trim());
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* stockage indisponible (navigation privée stricte) */
+  }
+}
+
 export class GitHubError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -21,7 +40,7 @@ export function subscribeRateLimit(fn: () => void): () => void {
 }
 
 export function getRateLimit() {
-  return { remaining: rateRemaining, limit: rateLimit };
+  return { remaining: rateRemaining, limit: rateLimit, authenticated: !!getToken() };
 }
 
 function updateRate(headers: Headers) {
@@ -32,6 +51,36 @@ function updateRate(headers: Headers) {
   listeners.forEach((fn) => fn());
 }
 
+export async function ghBytes(path: string): Promise<Uint8Array> {
+  const url = path.startsWith("http") ? path : `${API_ROOT}${path}`;
+  const token = getToken();
+  const res = await fetch(url, {
+    headers: {
+      Accept: "application/vnd.github.raw",
+      "X-GitHub-Api-Version": API_VERSION,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  updateRate(res.headers);
+
+  if (res.status === 401) {
+    throw new GitHubError(
+      401,
+      "Token GitHub invalide ou expiré — retirez-le et régénérez-en un nouveau."
+    );
+  }
+  if (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") {
+    throw new GitHubError(
+      403,
+      "Limite de l'API atteinte (60 requêtes/heure sans token). Enregistrez un token GitHub dans l'en-tête pour passer à 5 000/h."
+    );
+  }
+  if (!res.ok) {
+    throw new GitHubError(res.status, `Erreur GitHub ${res.status} : ${res.statusText || "téléchargement impossible"}`);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 export type CacheEntry = { cachedAt: number };
 export const cacheMeta = new Map<string, CacheEntry>();
 
@@ -40,18 +89,26 @@ export async function gh<T>(path: string, ttlMs = 5 * 60_000): Promise<T> {
   const hit = cache.get(url);
   if (hit !== undefined) return hit as T;
 
+  const token = getToken();
   const res = await fetch(url, {
     headers: {
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": API_VERSION,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
   updateRate(res.headers);
 
+  if (res.status === 401) {
+    throw new GitHubError(
+      401,
+      "Token GitHub invalide ou expiré — retirez-le et régenérez-en un nouveau."
+    );
+  }
   if (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") {
     throw new GitHubError(
       403,
-      "Limite de l'API atteinte (60 requêtes/heure sans authentification). Réessayez plus tard."
+      "Limite de l'API atteinte (60 requêtes/heure sans token). Enregistrez un token GitHub dans l'en-tête pour passer à 5 000/h."
     );
   }
   if (!res.ok) {
@@ -148,12 +205,17 @@ export interface Issue {
   labels: { name: string; color: string }[];
 }
 
-export type CommitListResponse = CommitItem[];
-export type BranchListResponse = Branch[];
-export type PullListResponse = PullRequest[];
-export type PullItem = PullRequest;
-export type IssueListResponse = Issue[];
-export type IssueItem = Issue;
+export const BINARY_EXT = /\.(png|jpe?g|gif|webp|svg|ico|zip|tar|gz|tgz|7z|rar|pdf|woff2?|ttf|eot|mp4|mp3|wav|ogg|mov|avi|bin|exe|dll|so|dylib|class|jar|wasm)$/i;
+
+export function decodeBase64(b64: string): string {
+  const bin = atob(b64.replace(/\n/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export function encodePathSegments(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
 
 export interface ContentEntry {
   name: string;
@@ -165,6 +227,13 @@ export interface ContentEntry {
   html_url: string;
   content?: string;
 }
+
+export type CommitListResponse = CommitItem[];
+export type BranchListResponse = Branch[];
+export type PullListResponse = PullRequest[];
+export type PullItem = PullRequest;
+export type IssueListResponse = Issue[];
+export type IssueItem = Issue;
 
 export function timeAgo(iso: string): string {
   const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
