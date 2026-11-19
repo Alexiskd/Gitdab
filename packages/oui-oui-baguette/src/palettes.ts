@@ -1,6 +1,6 @@
 import type { ThemeOptions } from "@mui/material/styles";
 
-export type BaguetteId = "goyard" | "lacoste";
+export type BaguetteId = "naturel" | "crocodile";
 
 export type BaguetteScheme = "light" | "dark";
 
@@ -15,8 +15,8 @@ export interface BaguettePalette {
 
 export const BAGUETTE_PALETTES: BaguettePalette[] = [
   {
-    id: "goyard",
-    label: "Goyard",
+    id: "naturel",
+    label: "Naturel",
     dot: "#9a7b4f",
     scheme: "light",
     vars: {
@@ -54,8 +54,8 @@ export const BAGUETTE_PALETTES: BaguettePalette[] = [
     },
   },
   {
-    id: "lacoste",
-    label: "Lacoste",
+    id: "crocodile",
+    label: "Crocodile",
     dot: "#0b6b46",
     scheme: "light",
     vars: {
@@ -94,7 +94,7 @@ export const BAGUETTE_PALETTES: BaguettePalette[] = [
   },
 ];
 
-export const DEFAULT_BAGUETTE_ID: BaguetteId = "goyard";
+export const DEFAULT_BAGUETTE_ID: BaguetteId = "naturel";
 
 export function getBaguettePalette(id: BaguetteId): BaguettePalette {
   return (
