@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import Fab from "@mui/material/Fab";
-import Tooltip from "@mui/material/Tooltip";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import { gh, timeAgo } from "../api/github";
 import type { Repo } from "../api/github";
 import CodeTab from "../components/CodeTab";
@@ -13,8 +10,7 @@ import BranchesTab from "../components/BranchesTab";
 import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
-import GitGraph2D from "../components/graph/GitGraph2D";
-import GitGraphPanel from "../components/graph/GitGraphPanel";
+import VisualisationMerge from "../components/graph/VisualisationMerge";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -51,7 +47,6 @@ export default function RepoPage() {
   const [repoData, setRepoData] = useState<Repo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [treeView, setTreeView] = useState<TreeViewMode>(initialTreeView);
-  const [graph3dOpen, setGraph3dOpen] = useState(false);
 
   const changeTreeView = (v: TreeViewMode) => {
     setTreeView(v);
@@ -180,31 +175,8 @@ export default function RepoPage() {
       </div>
 
       <div className="w-[340px] shrink-0 sticky top-[88px] flex flex-col gap-3 max-h-[calc(100vh-100px)] overflow-y-auto max-lg:w-full max-lg:static">
-        <GitGraph2D owner={owner} repo={repo} branch={branch || repoData.default_branch} />
+        <VisualisationMerge owner={owner} repo={repo} branch={branch || repoData.default_branch} />
       </div>
-
-      {!graph3dOpen && (
-        <Tooltip title="Ouvrir le graphe Git 3D" placement="right">
-          <Fab
-            size="small"
-            color="success"
-            aria-label="Ouvrir le graphe Git 3D"
-            onClick={() => setGraph3dOpen(true)}
-            sx={{ position: "fixed", top: 68, right: 16, zIndex: 1150 }}
-          >
-            <AccountTreeIcon fontSize="small" />
-          </Fab>
-        </Tooltip>
-      )}
-
-      {graph3dOpen && (
-        <GitGraphPanel
-          owner={owner}
-          repo={repo}
-          defaultBranch={repoData.default_branch}
-          onClose={() => setGraph3dOpen(false)}
-        />
-      )}
     </div>
   );
 }
