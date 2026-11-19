@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import * as THREE from "three";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Html, Line, OrbitControls, useCursor } from "@react-three/drei";
+import { Html, Line, OrbitControls, Sparkles, useCursor } from "@react-three/drei";
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
@@ -21,13 +21,18 @@ import { gh, decodeBase64, encodePathSegments } from "../../api/github";
 import { BINARY_EXT } from "../../api/github";
 import type { ContentEntry } from "../../api/github";
 
-const LAYER_H = 2.2;
-const NODE_GAP_X = 0.95;
+const LAYER_H = 3.0;
 const MAX_ENTRIES = 1200;
 const MAX_CHILDREN = 60;
 const MAX_PREVIEW_BYTES = 200_000;
 const STEP_TEST = /\.(step|stp)$/i;
 const SKIP_SEG = /^(node_modules|dist|build|out|coverage|\.cache|\.next|\.svelte-kit|__pycache__|\.venv|venv|vendor|target|\.idea)$/i;
+
+const COLOR_ROOT = "#d29922";
+const COLOR_DIR = "#58a6ff";
+const COLOR_FILE = "#3fb950";
+const COLOR_STEP = "#a371f7";
+const COLOR_MORE = "#8b949e";
 
 interface FlatEntry {
   path: string;
@@ -43,10 +48,12 @@ interface TreeNode {
   children: TreeNode[];
 }
 
+type Vec3 = [number, number, number];
+
 interface PositionedNode {
   node: TreeNode;
   depth: number;
-  x: number;
+  pos: Vec3;
   parent: PositionedNode | null;
 }
 
@@ -97,140 +104,77 @@ function buildTree(entries: FlatEntry[], truncatedByApi: boolean, repoName: stri
   return { root, truncated: truncatedByApi || skipped.length > 0 || kept.length < entries.length, fileCount };
 }
 
-function layoutFileTree(root: TreeNode, expanded: Set<string>): PositionedNode[] {
-  const xMap = new Map<string, number>();
-  let slot = 0;
-
-  const computeX = (n: TreeNode): number => {
-    const isExpanded = n.kind === "dir" && expanded.has(n.path) && n.children.length > 0;
-    if (isExpanded) {
-      const xs = n.children.map(computeX);
-      const x = (Math.min(...xs) + Math.max(...xs)) / 2;
-      xMap.set(n.path, x);
-      return x;
-    }
-    const x = slot++ * NODE_GAP_X;
-    xMap.set(n.path, x);
-    return x;
-  };
-
-  if (root.children.length > 0) {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    for (const c of root.children) {
-      const x = computeX(c);
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-    }
-    xMap.set(root.path, (minX + maxX) / 2);
-  } else {
-    xMap.set(root.path, 0);
-  }
-
+function layoutTree3D(root: TreeNode, expanded: Set<string>): PositionedNode[] {
   const positioned: PositionedNode[] = [];
-  const walk = (n: TreeNode, depth: number, parent: PositionedNode | null) => {
-    const p: PositionedNode = { node: n, depth, x: xMap.get(n.path) ?? 0, parent };
-    positioned.push(p);
-    if (n.kind === "dir" && expanded.has(n.path)) n.children.forEach((c) => walk(c, depth + 1, p));
+
+  const place = (node: TreeNode, pos: Vec3, depth: number, parent: PositionedNode | null, phase: number) => {
+    const entry: PositionedNode = { node, depth, pos, parent };
+    positioned.push(entry);
+    if (node.kind === "dir" && expanded.has(node.path) && node.children.length > 0) {
+      const n = node.children.length;
+      const radius = Math.min(22, Math.max(2.1, 0.58 * n));
+      const levelY = pos[1] - LAYER_H;
+      node.children.forEach((child, i) => {
+        const angle = (i / n) * Math.PI * 2 + phase;
+        const cpos: Vec3 = [
+          pos[0] + radius * Math.cos(angle),
+          levelY,
+          pos[2] + radius * Math.sin(angle),
+        ];
+        place(child, cpos, depth + 1, entry, angle + Math.PI / (n + 1) + depth * 0.4);
+      });
+    }
   };
-  walk(root, 0, null);
+
+  place(root, [0, 0, 0], 0, null, 0);
   return positioned;
 }
 
 function nodeColor(n: TreeNode, isStep: boolean): string {
-  if (n.kind === "more") return "#8b949e";
-  if (n.kind === "dir") return "#58a6ff";
-  return isStep ? "#a371f7" : "#3fb950";
+  if (n.kind === "more") return COLOR_MORE;
+  if (n.kind === "dir") return COLOR_DIR;
+  return isStep ? COLOR_STEP : COLOR_FILE;
 }
 
-function FitCamera({ centerX, centerY, dist }: { centerX: number; centerY: number; dist: number }) {
+function nodeShape(n: TreeNode): "icosahedron" | "sphere" | "octahedron" | "box" {
+  if (n.kind === "dir") return "icosahedron";
+  if (n.kind === "more") return "box";
+  return n.path.endsWith(".step") || n.path.endsWith(".stp") ? "octahedron" : "sphere";
+}
+
+function nodeSize(n: TreeNode): number {
+  if (n.path === "") return 0.95;
+  return n.kind === "dir" ? 0.52 : n.kind === "more" ? 0.24 : 0.3;
+}
+
+function edgeCurve(a: Vec3, b: Vec3): [number, number, number][] {
+  const va = new THREE.Vector3(...a);
+  const vb = new THREE.Vector3(...b);
+  const mid = va.clone().lerp(vb, 0.5);
+  mid.y -= 0.25;
+  mid.z += 0.45;
+  const curve = new THREE.QuadraticBezierCurve3(va, mid, vb);
+  const pts: [number, number, number][] = [];
+  for (let i = 0; i <= 10; i++) {
+    const p = curve.getPoint(i / 10);
+    pts.push([p.x, p.y, p.z]);
+  }
+  return pts;
+}
+
+function FitCamera({ center, dist }: { center: [number, number, number]; dist: number }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as { target?: THREE.Vector3; update?: () => void } | null;
 
   useEffect(() => {
-    camera.position.set(centerX, centerY, dist);
-    camera.lookAt(centerX, centerY, 0);
+    camera.position.set(center[0], center[1] + dist * 0.45, center[2] + dist);
+    camera.lookAt(center[0], center[1], center[2]);
     if (controls?.target) {
-      controls.target.set(centerX, centerY, 0);
+      controls.target.set(center[0], center[1], center[2]);
       controls.update?.();
     }
-  }, [centerX, centerY, dist, camera, controls]);
+  }, [center[0], center[1], center[2], dist, camera, controls]);
   return null;
-}
-
-function TreeNodeMesh({ p, hovered, setHovered, onToggleDir, onOpenFile, labelAll, expanded }: {
-  p: PositionedNode;
-  hovered: string | null;
-  setHovered: (v: string | null) => void;
-  onToggleDir: (path: string) => void;
-  onOpenFile: (n: TreeNode) => void;
-  labelAll: boolean;
-  expanded: Set<string>;
-}) {
-  const { node } = p;
-  const isStep = node.kind === "file" && STEP_TEST.test(node.name);
-  const color = nodeColor(node, isStep);
-  const size = node.kind === "dir" ? 0.52 : node.kind === "more" ? 0.26 : 0.34;
-  const isHovered = hovered === node.path;
-  const depthColor = color;
-
-  const label = (() => {
-    if (node.kind === "dir") {
-      const isOpen = expanded.has(node.path) && node.children.length > 0;
-      const count = !isOpen && node.children.length > 0 ? ` (${node.children.length})` : "";
-      return `${isOpen ? "▾" : "▸"} ${node.name}${count}`;
-    }
-    if (node.kind === "more") return node.name;
-    return isStep ? `◆ ${node.name}` : node.name;
-  })();
-
-  return (
-    <group position={[p.x, -p.depth * LAYER_H, 0]}>
-      <mesh
-        onClick={(e) => {
-          e.stopPropagation();
-          if (e.delta > 5) return;
-          if (node.kind === "dir" && node.path !== "") onToggleDir(node.path);
-          else if (node.kind === "file") onOpenFile(node);
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHovered(node.path);
-        }}
-        onPointerOut={() => setHovered(null)}
-      >
-        {node.kind === "dir" ? (
-          <boxGeometry args={[size, size, size]} />
-        ) : (
-          <octahedronGeometry args={[size * 0.9]} />
-        )}
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={isHovered ? 0.95 : 0.4} roughness={0.4} />
-      </mesh>
-      {(labelAll || node.kind === "dir" || isHovered) && (
-        <Html
-          center
-          distanceFactor={20}
-          zIndexRange={[30, 10]}
-          style={{ pointerEvents: "none", userSelect: "none" }}
-        >
-          <span
-            style={{
-              whiteSpace: "nowrap",
-              fontSize: node.kind === "dir" ? 11.5 : 10.5,
-              fontWeight: node.kind === "dir" ? 700 : 400,
-              fontFamily: "ui-monospace, Menlo, monospace",
-              color: depthColor,
-              opacity: node.kind === "more" ? 0.8 : 1,
-              textShadow: "0 1px 3px #000",
-              pointerEvents: "none",
-            }}
-          >
-            {label}
-          </span>
-        </Html>
-      )}
-    </group>
-  );
 }
 
 function TreeScene({ root, expanded, onToggleDir, onOpenFile }: {
@@ -242,63 +186,128 @@ function TreeScene({ root, expanded, onToggleDir, onOpenFile }: {
   const [hovered, setHovered] = useState<string | null>(null);
   useCursor(hovered !== null, "pointer");
 
-  const positioned = useMemo(() => layoutFileTree(root, expanded), [root, expanded]);
-  const labelAll = positioned.length <= 150;
+  const positioned = useMemo(() => layoutTree3D(root, expanded), [root, expanded]);
+  const labelAll = positioned.length <= 130;
 
-  const { centerX, centerY, dist } = useMemo(() => {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let maxDepth = 0;
+  const { center, dist, sparkles } = useMemo(() => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxDepth = 0;
     for (const p of positioned) {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.depth > maxDepth) maxDepth = p.depth;
+      minX = Math.min(minX, p.pos[0]);
+      maxX = Math.max(maxX, p.pos[0]);
+      minZ = Math.min(minZ, p.pos[2]);
+      maxZ = Math.max(maxZ, p.pos[2]);
+      maxDepth = Math.max(maxDepth, p.depth);
     }
-    const width = maxX === -Infinity ? 0 : maxX - minX;
+    if (minX === Infinity) { minX = -4; maxX = 4; minZ = -4; maxZ = 4; }
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const cy = -(maxDepth * LAYER_H) / 2;
+    const horizontal = Math.max(maxX - minX, maxZ - minZ);
+    const d = Math.max(12, horizontal * 0.85 + 7, maxDepth * LAYER_H * 1.35 + 6);
     return {
-      centerX: minX === Infinity ? 0 : (minX + maxX) / 2,
-      centerY: -(maxDepth * LAYER_H) / 2,
-      dist: Math.max(9, width * 0.72 + 6, maxDepth * 1.5 + 6),
+      center: [cx, cy, cz] as [number, number, number],
+      dist: d,
+      sparkles: [Math.max(maxX - minX, 10), maxDepth * LAYER_H + 10, Math.max(maxZ - minZ, 10)] as [number, number, number],
     };
   }, [positioned]);
 
   return (
     <>
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[4, 10, 8]} intensity={1.1} />
-      <pointLight position={[0, 0, 8]} intensity={0.35} color="#58a6ff" />
+      <fog attach="fog" args={["#050b14", dist * 0.9, dist * 2.4]} />
+      <ambientLight intensity={0.55} />
+      <directionalLight position={[6, 12, 8]} intensity={1.15} color="#cdd9ff" />
+      <pointLight position={[0, 0, 9]} intensity={0.5} color="#58a6ff" />
+      <pointLight position={[-8, -6, 4]} intensity={0.35} color="#a371f7" />
 
-      {positioned.map((p) => (
-        <TreeNodeMesh
-          key={p.node.path || "root"}
-          p={p}
-          hovered={hovered}
-          setHovered={setHovered}
-          onToggleDir={onToggleDir}
-          onOpenFile={onOpenFile}
-          labelAll={labelAll}
-          expanded={expanded}
-        />
-      ))}
+      <Sparkles count={140} scale={sparkles} size={2.2} speed={0.3} color="#4a7dd8" opacity={0.5} position={[center[0], center[1], center[2]]} />
+
+      {positioned.map((p) => {
+        const color = nodeColor(p.node, STEP_TEST.test(p.node.name));
+        const isHovered = hovered === p.node.path;
+        const shape = nodeShape(p.node);
+        const size = nodeSize(p.node);
+        const isRoot = p.node.path === "";
+
+        const label = (() => {
+          if (p.node.kind === "dir") {
+            const isOpen = expanded.has(p.node.path) && p.node.children.length > 0;
+            const count = !isOpen && p.node.children.length > 0 ? ` (${p.node.children.length})` : "";
+            return `${isOpen ? "▾" : "▸"} ${p.node.name}${count}`;
+          }
+          if (p.node.kind === "more") return p.node.name;
+          return STEP_TEST.test(p.node.name) ? `◆ ${p.node.name}` : p.node.name;
+        })();
+
+        return (
+          <group
+            key={p.node.path || "root"}
+            position={p.pos}
+            scale={isHovered ? 1.3 : 1}
+          >
+            <mesh
+              onClick={(e) => {
+                e.stopPropagation();
+                if (e.delta > 5) return;
+                if (p.node.kind === "dir" && p.node.path !== "") onToggleDir(p.node.path);
+                else if (p.node.kind === "file") onOpenFile(p.node);
+              }}
+              onPointerOver={(e) => {
+                e.stopPropagation();
+                setHovered(p.node.path);
+              }}
+              onPointerOut={() => setHovered(null)}
+            >
+              {shape === "icosahedron" && <icosahedronGeometry args={[size, 0]} />}
+              {shape === "sphere" && <sphereGeometry args={[size, 20, 20]} />}
+              {shape === "octahedron" && <octahedronGeometry args={[size * 1.05]} />}
+              {shape === "box" && <boxGeometry args={[size, size, size]} />}
+              <meshStandardMaterial
+                color={isRoot ? COLOR_ROOT : color}
+                emissive={isRoot ? COLOR_ROOT : color}
+                emissiveIntensity={isHovered ? 1.1 : p.node.kind === "dir" ? 0.55 : 0.35}
+                metalness={p.node.kind === "dir" ? 0.35 : 0.15}
+                roughness={0.32}
+                flatShading={shape === "icosahedron" || shape === "octahedron"}
+              />
+            </mesh>
+
+            {(labelAll || p.node.kind === "dir" || isHovered) && (
+              <Html center distanceFactor={22} zIndexRange={[30, 10]} style={{ pointerEvents: "none", userSelect: "none" }}>
+                <span
+                  style={{
+                    whiteSpace: "nowrap",
+                    fontSize: p.node.kind === "dir" ? 11.5 : 10.5,
+                    fontWeight: p.node.kind === "dir" ? 700 : 400,
+                    fontFamily: "ui-monospace, Menlo, monospace",
+                    color: isRoot ? COLOR_ROOT : color,
+                    opacity: p.node.kind === "more" ? 0.8 : 1,
+                    textShadow: "0 1px 4px #000",
+                    pointerEvents: "none",
+                  }}
+                >
+                  {label}
+                </span>
+              </Html>
+            )}
+          </group>
+        );
+      })}
 
       {positioned.map((p) =>
         p.parent ? (
           <Line
             key={`e-${p.node.path}-${p.parent.node.path}`}
-            points={[
-              [p.parent.x, -p.parent.depth * LAYER_H, 0],
-              [p.x, -p.depth * LAYER_H, 0],
-            ]}
-            color={hovered === p.node.path || hovered === p.parent.node.path ? "#6ea8ff" : "#3d4b5c"}
-            lineWidth={hovered === p.node.path || hovered === p.parent.node.path ? 1.6 : 1}
+            points={edgeCurve(p.parent.pos, p.pos)}
+            color={hovered === p.node.path || hovered === p.parent.node.path ? "#7fb3ff" : "#31415a"}
+            lineWidth={hovered === p.node.path || hovered === p.parent.node.path ? 1.8 : 1}
             transparent
             opacity={0.85}
           />
         ) : null
       )}
 
-      <FitCamera centerX={centerX} centerY={centerY} dist={dist} />
-      <OrbitControls makeDefault enableDamping enablePan />
+      <FitCamera center={center} dist={dist} />
+      <OrbitControls makeDefault enableDamping enablePan autoRotate autoRotateSpeed={0.45} />
     </>
   );
 }
@@ -395,9 +404,9 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
         border: "1px solid #262d38",
         borderRadius: 2,
         overflow: "hidden",
-        bgcolor: "rgba(13, 17, 23, 0.97)",
+        bgcolor: "rgba(8, 12, 20, 0.98)",
         backgroundImage: "none",
-        boxShadow: "0 10px 32px rgba(0, 0, 0, 0.45)",
+        boxShadow: "0 14px 40px rgba(0, 0, 0, 0.5)",
       }}
     >
       <Box
@@ -408,7 +417,7 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
           px: 1.25,
           py: 0.9,
           borderBottom: "1px solid #262d38",
-          background: "linear-gradient(180deg, rgba(88, 166, 255, 0.1), rgba(88, 166, 255, 0) 70%)",
+          background: "linear-gradient(90deg, rgba(88, 166, 255, 0.14), rgba(163, 113, 247, 0.1) 60%, rgba(210, 153, 34, 0.06))",
         }}
       >
         <Box
@@ -456,27 +465,35 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
       )}
 
       {!loading && !error && root && (
-        <Box sx={{ flex: 1, position: "relative", minHeight: 0, bgcolor: "#02060c" }}>
-          <Canvas dpr={[1, 2]} camera={{ fov: 50, position: [0, 0, 12] }}>
-            <color attach="background" args={["#02060c"]} />
+        <Box
+          sx={{
+            flex: 1,
+            position: "relative",
+            minHeight: 0,
+            background: "radial-gradient(ellipse at 50% 30%, #0a1322 0%, #050b14 55%, #010409 100%)",
+          }}
+        >
+          <Canvas dpr={[1, 2]} camera={{ fov: 50, position: [0, 0, 14] }}>
+            <color attach="background" args={["#050b14"]} />
             <TreeScene root={root} expanded={expanded} onToggleDir={toggleDir} onOpenFile={openFile} />
           </Canvas>
           <Typography
             variant="caption"
             sx={{ position: "absolute", left: 10, bottom: 8, color: "text.secondary", pointerEvents: "none" }}
           >
-            clic dossier : développer · clic fichier : code · glisser : orbiter · molette : zoom
+            clic dossier : déployer · clic fichier : aperçu · glisser : orbiter · molette : zoom · rotation auto
           </Typography>
           <Box sx={{ position: "absolute", right: 10, top: 8, display: "flex", gap: 1, pointerEvents: "none" }}>
             {[
-              ["dir", "dossier"],
-              ["file", "fichier"],
-              ["step", ".step"],
-            ].map(([k, label]) => (
-              <Box key={k} component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+              ["racine", COLOR_ROOT],
+              ["dossier", COLOR_DIR],
+              ["fichier", COLOR_FILE],
+              [".step", COLOR_STEP],
+            ].map(([label, color]) => (
+              <Box key={label} component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
                 <Box
                   component="span"
-                  sx={{ width: 8, height: 8, borderRadius: k === "dir" ? "2px" : "50%", background: k === "dir" ? "#58a6ff" : k === "file" ? "#3fb950" : "#a371f7", display: "inline-block" }}
+                  sx={{ width: 8, height: 8, borderRadius: "2px", background: color, display: "inline-block", boxShadow: `0 0 6px ${color}` }}
                 />
                 <Typography variant="caption" color="text.secondary">{label}</Typography>
               </Box>
