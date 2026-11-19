@@ -103,8 +103,9 @@ export default function GitGraph2D({ owner, repo, branch }: {
   const yOf = (n: GraphNode) => padY + n.lane * laneGap;
 
   return (
-    <Box sx={{ width: "100%", height: "100%", overflow: "hidden", position: "relative" }}>
-      <svg viewBox={`0 0 ${width} ${graphH}`} style={{ width: "100%", height: "100%" }} role="img" aria-label="Graphe des commits">
+    <Box sx={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", position: "relative" }}>
+      <Box sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+        <svg viewBox={`0 0 ${width} ${graphH}`} style={{ width, height: graphH, display: "block" }} role="img" aria-label="Graphe des commits">
         {nodes.map((n) => {
           const x = xOf(n);
           const y = yOf(n);
@@ -152,6 +153,7 @@ export default function GitGraph2D({ owner, repo, branch }: {
           );
         })}
       </svg>
+      </Box>
 
       {hovered && (
         <Box

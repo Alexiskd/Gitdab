@@ -8,7 +8,7 @@ export default function VisualisationMerge({ owner, repo, branch }: {
   branch: string;
 }) {
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "calc(100vh - 152px)", minHeight: 440 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "calc(100vh - 140px)", minHeight: 460 }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.75, px: 0.25 }}>
         Visualisation Merge
       </Typography>
