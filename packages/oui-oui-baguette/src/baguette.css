@@ -20,18 +20,18 @@
 
 @layer base {
   :root {
-    --bg: #0d1117;
-    --bg-inset: #010409;
-    --bg-raise: #161b22;
-    --border: #30363d;
-    --border-soft: #21262d;
-    --text: #e6edf3;
-    --text-dim: #8b949e;
-    --accent: #2f81f7;
-    --green: #238636;
-    --green-text: #3fb950;
-    --red: #da3633;
-    --merged: #8250df;
-    color-scheme: dark;
+    --bg: #f5efe3;
+    --bg-inset: #ece4d3;
+    --bg-raise: #fffdf7;
+    --border: #d9c9a8;
+    --border-soft: #e6dbbe;
+    --text: #2b2118;
+    --text-dim: #7a6a52;
+    --accent: #9a7b4f;
+    --green: #3d6b4f;
+    --green-text: #2e5a41;
+    --red: #a63d40;
+    --merged: #7d5ba6;
+    color-scheme: light;
   }
 }

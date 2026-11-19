@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
 import { getBaguettePalette } from "./palettes";
-import { BAGUETTE_PALETTES } from "./palettes";
+import { BAGUETTE_PALETTES, DEFAULT_BAGUETTE_ID } from "./palettes";
 import type { BaguetteId } from "./palettes";
 
 export const THEME_META = BAGUETTE_PALETTES.map(({ id, label, dot }) => ({ id, label, dot }));
 
 export type { BaguetteId, BaguetteScheme, BaguettePalette } from "./palettes";
 
-const DEFAULT_ID: BaguetteId = "sombre";
+const DEFAULT_ID: BaguetteId = DEFAULT_BAGUETTE_ID;
 const STORAGE_KEY = "baguette_theme";
 
 const muiCache = new Map<BaguetteId, Theme>();
@@ -35,7 +35,7 @@ export function applyThemeVars(id: BaguetteId) {
 export function initialThemeId(): BaguetteId {
   try {
     const stored = localStorage.getItem(STORAGE_KEY) as BaguetteId | null;
-    if (stored) return stored;
+    if (stored && BAGUETTE_PALETTES.some((p) => p.id === stored)) return stored;
   } catch {
     /* stockage indisponible */
   }
