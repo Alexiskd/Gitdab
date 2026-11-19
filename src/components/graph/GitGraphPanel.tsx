@@ -15,7 +15,6 @@ import CloseIcon from "@mui/icons-material/Close";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
 import FaceIcon from "@mui/icons-material/Face";
 import FaceOutlinedIcon from "@mui/icons-material/FaceOutlined";
-import KeyboardIcon from "@mui/icons-material/Keyboard";
 import GraphScene, { computeLayout, loadGraphData, GRAPH_MODES } from "./GraphScene";
 import type { GraphMode, ParsedCommit } from "./GraphScene";
 import type { PullItem } from "../../api/github";
@@ -95,9 +94,8 @@ export default function GitGraphPanel({ owner, repo, defaultBranch, onClose }: {
           </IconButton>
         </Tooltip>
 
-        <Tooltip title="Forme 3D du graphe · ← ↑ → ↓ pour déplacer · Home recentre">
+        <Tooltip title="Forme 3D du graphe">
           <IconButton size="small" onClick={(e) => setModeMenuAnchor(e.currentTarget)} aria-haspopup="true">
-            <KeyboardIcon fontSize="small" sx={{ mr: -0.75 }} />
             <ViewInArIcon fontSize="small" />
           </IconButton>
         </Tooltip>

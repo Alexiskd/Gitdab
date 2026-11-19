@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html, Line, OrbitControls, Sparkles } from "@react-three/drei";
@@ -189,46 +189,6 @@ export function computePositions(
   }
 
   return positions;
-}
-
-function KeyPanner({ panRef }: { panRef: React.RefObject<THREE.Vector3> }) {
-  const pressed = useRef(new Set<string>());
-
-  useEffect(() => {
-    const isTyping = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      return !!t && ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
-    };
-    const down = (e: KeyboardEvent) => {
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home"].includes(e.key)) return;
-      if (isTyping(e)) return;
-      pressed.current.add(e.key);
-      e.preventDefault();
-    };
-    const up = (e: KeyboardEvent) => pressed.current.delete(e.key);
-    const clear = () => pressed.current.clear();
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", clear);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", clear);
-    };
-  }, []);
-
-  useFrame((_, delta) => {
-    const pan = panRef.current;
-    if (!pan) return;
-    const speed = 10 * delta;
-    if (pressed.current.has("ArrowLeft")) pan.x += speed;
-    if (pressed.current.has("ArrowRight")) pan.x -= speed;
-    if (pressed.current.has("ArrowUp")) pan.y -= speed;
-    if (pressed.current.has("ArrowDown")) pan.y += speed;
-    if (pressed.current.has("Home")) pan.set(0, 0, 0);
-  });
-
-  return null;
 }
 
 function FloatingGroup({ children, panRef }: { children: ReactNode; panRef: React.RefObject<THREE.Vector3> }) {
@@ -494,7 +454,6 @@ export default function GraphScene({ commits, layout, headByBranch, prs, branchI
         />
       )}
 
-      <KeyPanner panRef={panRef} />
       <FloatingGroup panRef={panRef}>
         {commits.map((c) => {
           const node = layout.nodes.get(c.sha);
