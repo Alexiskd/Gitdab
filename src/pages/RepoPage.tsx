@@ -144,7 +144,7 @@ export default function RepoPage() {
               onChange={(_, v) => v && changeTreeView(v)}
               aria-label="Mode d'affichage de l'arborescence"
             >
-              <ToggleButton value="flat">2D plat</ToggleButton>
+              <ToggleButton value="flat">2D</ToggleButton>
               <ToggleButton value="3d">3D</ToggleButton>
             </ToggleButtonGroup>
           </div>
