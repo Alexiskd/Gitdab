@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import * as THREE from "three";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, Line, OrbitControls, Sparkles, useCursor } from "@react-three/drei";
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
@@ -177,6 +177,53 @@ function FitCamera({ center, dist }: { center: [number, number, number]; dist: n
   return null;
 }
 
+const ARROW_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
+function KeyboardOrbit({ center }: { center: [number, number, number] }) {
+  const pressed = useRef(new Set<string>());
+  const camera = useThree((s) => s.camera);
+
+  useEffect(() => {
+    const isTyping = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      return !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+    };
+    const down = (e: KeyboardEvent) => {
+      if (!isTyping(e) && ARROW_KEYS.has(e.key)) {
+        pressed.current.add(e.key);
+        e.preventDefault();
+      }
+    };
+    const up = (e: KeyboardEvent) => pressed.current.delete(e.key);
+    const clear = () => pressed.current.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, []);
+
+  useFrame((_, delta) => {
+    const keys = pressed.current;
+    if (keys.size === 0 || !camera) return;
+    const speed = 1.1 * delta;
+    const centerV = new THREE.Vector3(center[0], center[1], center[2]);
+    const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(centerV));
+    if (keys.has("ArrowLeft")) sph.theta += speed;
+    if (keys.has("ArrowRight")) sph.theta -= speed;
+    if (keys.has("ArrowUp")) sph.phi -= speed;
+    if (keys.has("ArrowDown")) sph.phi += speed;
+    sph.phi = Math.max(0.12, Math.min(Math.PI - 0.12, sph.phi));
+    camera.position.setFromSpherical(sph).add(centerV);
+    camera.lookAt(centerV);
+  });
+
+  return null;
+}
+
 function TreeScene({ root, expanded, onToggleDir, onOpenFile }: {
   root: TreeNode;
   expanded: Set<string>;
@@ -307,7 +354,19 @@ function TreeScene({ root, expanded, onToggleDir, onOpenFile }: {
       )}
 
       <FitCamera center={center} dist={dist} />
-      <OrbitControls makeDefault enableDamping enablePan autoRotate autoRotateSpeed={0.45} />
+      <KeyboardOrbit center={center} />
+      <OrbitControls
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        enablePan={false}
+        rotateSpeed={0.55}
+        zoomSpeed={0.8}
+        minDistance={2}
+        maxDistance={90}
+        autoRotate
+        autoRotateSpeed={0.45}
+      />
     </>
   );
 }
@@ -481,7 +540,7 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
             variant="caption"
             sx={{ position: "absolute", left: 10, bottom: 8, color: "text.secondary", pointerEvents: "none" }}
           >
-            clic dossier : déployer · clic fichier : aperçu · glisser : orbiter · molette : zoom · rotation auto
+            clic dossier : déployer · clic fichier : aperçu · glisser : orbiter · molette : zoom · flèches : orbiter · rotation auto
           </Typography>
           <Box sx={{ position: "absolute", right: 10, top: 8, display: "flex", gap: 1, pointerEvents: "none" }}>
             {[
