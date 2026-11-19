@@ -1,6 +1,6 @@
 # Gitdab
 
-Un client GitHub open source construit avec React — **et son graphe git 3D** : visualisez branches, commits, fusions et pull requests comme jamais.
+Un client GitHub open source construit avec React — **et son graphe git 2D** : visualisez branches, commits, fusions et pull requests comme jamais.
 
 ## Fonctionnalités
 
@@ -9,7 +9,7 @@ Un client GitHub open source construit avec React — **et son graphe git 3D** :
 - **Commits** : historique d'une branche, liens vers GitHub
 - **Branches** : liste avec tips, branche par défaut et protégée
 - **Pull requests & Issues** : état (ouverte/fermée/fusionnée/brouillon), labels, auteurs
-- **Graphe 3D** : commits en sphères positionnées par branche (lanes) et temps, arêtes parent→enfant, PRs ouvertes reliées tête→base, étiquettes de branches, caméra orbite
+- **Graphe 2D** (colonne latérale) : historique de la branche `main` — commits reliés à leurs parents, pull requests fusionnées marquées `#N`, survol pour le détail
 
 ## Stack
 
@@ -28,5 +28,5 @@ npm run build    # build de production dans dist/
 ## Limites connues
 
 - Sans token, l'API GitHub autorise **60 requêtes/heure** par IP ; un compteur s'affiche dans l'en-tête. Les résultats sont mis en cache 5 minutes.
-- Le graphe 3D récupère au maximum 80 commits par branche sur 8 branches.
+- Le graphe 2D récupère au maximum 100 commits de la branche par défaut.
 - Pour augmenter les limites : brancher un PAT (source de données à modifier dans `src/api/github.ts`).

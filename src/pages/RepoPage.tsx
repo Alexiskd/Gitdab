@@ -8,8 +8,7 @@ import BranchesTab from "../components/BranchesTab";
 import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
-import ConnectionsPanel from "../components/graph/ConnectionsPanel";
-import type { GraphLayout } from "../components/graph/ConnectionsPanel";
+import GitGraph2D from "../components/graph/GitGraph2D";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -23,8 +22,6 @@ type TabId = (typeof TABS)[number]["id"];
 
 export type TreeViewMode = "3d" | "flat";
 
-const GRAPH_LAYOUT_KEY = "gitdab_graph_layout";
-const GRAPH_LAYOUTS: GraphLayout[] = ["mini_inline", "dock", "overlay", "grand"];
 const TREE_VIEW_KEY = "gitdab_tree_view";
 const TREE_VIEWS: TreeViewMode[] = ["3d", "flat"];
 
@@ -38,15 +35,6 @@ function initialTreeView(): TreeViewMode {
   return "3d";
 }
 
-function initialGraphLayout(): GraphLayout {
-  try {
-    const stored = localStorage.getItem(GRAPH_LAYOUT_KEY);
-    if (stored && GRAPH_LAYOUTS.includes(stored as GraphLayout)) return stored as GraphLayout;
-  } catch {
-    /* stockage indisponible */
-  }
-  return "mini_inline";
-}
 
 export default function RepoPage() {
   const { owner = "", repo = "" } = useParams();
@@ -56,22 +44,12 @@ export default function RepoPage() {
 
   const [repoData, setRepoData] = useState<Repo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [graphLayout, setGraphLayout] = useState<GraphLayout>(initialGraphLayout);
   const [treeView, setTreeView] = useState<TreeViewMode>(initialTreeView);
 
   const changeTreeView = (v: TreeViewMode) => {
     setTreeView(v);
     try {
       localStorage.setItem(TREE_VIEW_KEY, v);
-    } catch {
-      /* stockage indisponible */
-    }
-  };
-
-  const changeGraphLayout = (l: GraphLayout) => {
-    setGraphLayout(l);
-    try {
-      localStorage.setItem(GRAPH_LAYOUT_KEY, l);
     } catch {
       /* stockage indisponible */
     }
@@ -197,15 +175,8 @@ export default function RepoPage() {
 
       </div>
 
-      <div className={graphLayout === "dock" ? "graph-side" : `graph-slot graph-slot-${graphLayout}`}>
-        <ConnectionsPanel
-          owner={owner}
-          repo={repo}
-          branch={branch}
-          defaultBranch={repoData.default_branch}
-          layout={graphLayout}
-          onLayoutChange={changeGraphLayout}
-        />
+      <div className="graph-side">
+        <GitGraph2D owner={owner} repo={repo} branch={branch || repoData.default_branch} />
       </div>
     </div>
   );
