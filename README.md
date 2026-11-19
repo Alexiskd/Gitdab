@@ -5,7 +5,7 @@ Un client GitHub open source construit avec React — **et son graphe git 3D** :
 ## Fonctionnalités
 
 - **Explorer** n'importe quel utilisateur ou organisation publique (`Alexiskd`, `vercel`, …)
-- **Code** : arborescence, navigation de dossiers en dossiers, contenu des fichiers, README
+- **Code** : arborescence au choix en **3D** ou en **liste 2D plate (comme sur GitHub)** — clic sur un dossier dans le graphe 3D : développement de l'arborescence · navigation de dossiers en dossiers, contenu des fichiers, README
 - **Commits** : historique d'une branche, liens vers GitHub
 - **Branches** : liste avec tips, branche par défaut et protégée
 - **Pull requests & Issues** : état (ouverte/fermée/fusionnée/brouillon), labels, auteurs

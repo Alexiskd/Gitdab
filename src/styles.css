@@ -203,6 +203,13 @@ input:focus { outline: none; border-color: var(--accent); }
 .file-icon { color: var(--text-dim); }
 .file-icon.dir { color: #54aeff; }
 .file-icon.file { color: var(--text-dim); }
+
+/* ---------- tree view mode ---------- */
+.tree-mode-row { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.tree-mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.tree-mode-toggle button { font-size: 12px; padding: 4px 12px; border: none; border-radius: 0; color: var(--text-dim); }
+.tree-mode-toggle button + button { border-left: 1px solid var(--border); }
+.tree-mode-toggle button.active { background: var(--accent); color: #fff; font-weight: 600; }
 .readme-box { border: 1px solid var(--border); border-radius: 8px; margin-top: 20px; }
 .readme-box > .readme-title {
   padding: 10px 16px;

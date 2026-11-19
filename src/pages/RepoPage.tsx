@@ -21,8 +21,22 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+export type TreeViewMode = "3d" | "flat";
+
 const GRAPH_LAYOUT_KEY = "gitdab_graph_layout";
 const GRAPH_LAYOUTS: GraphLayout[] = ["mini_inline", "dock", "overlay", "grand"];
+const TREE_VIEW_KEY = "gitdab_tree_view";
+const TREE_VIEWS: TreeViewMode[] = ["3d", "flat"];
+
+function initialTreeView(): TreeViewMode {
+  try {
+    const stored = localStorage.getItem(TREE_VIEW_KEY);
+    if (stored && TREE_VIEWS.includes(stored as TreeViewMode)) return stored as TreeViewMode;
+  } catch {
+    /* stockage indisponible */
+  }
+  return "3d";
+}
 
 function initialGraphLayout(): GraphLayout {
   try {
@@ -43,6 +57,16 @@ export default function RepoPage() {
   const [repoData, setRepoData] = useState<Repo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [graphLayout, setGraphLayout] = useState<GraphLayout>(initialGraphLayout);
+  const [treeView, setTreeView] = useState<TreeViewMode>(initialTreeView);
+
+  const changeTreeView = (v: TreeViewMode) => {
+    setTreeView(v);
+    try {
+      localStorage.setItem(TREE_VIEW_KEY, v);
+    } catch {
+      /* stockage indisponible */
+    }
+  };
 
   const changeGraphLayout = (l: GraphLayout) => {
     setGraphLayout(l);
@@ -125,7 +149,31 @@ export default function RepoPage() {
       </nav>
 
       {tab === "code" && (
-        <CodeTab owner={owner} repo={repo} branch={branch} onBranchChange={(b) => setBranchAndTab(b)} />
+        <>
+          <div className="tree-mode-row">
+            <div className="tree-mode-toggle" role="group" aria-label="Mode d'affichage de l'arborescence">
+              <button
+                className={treeView === "flat" ? "active" : ""}
+                onClick={() => changeTreeView("flat")}
+              >
+                2D plat
+              </button>
+              <button
+                className={treeView === "3d" ? "active" : ""}
+                onClick={() => changeTreeView("3d")}
+              >
+                3D
+              </button>
+            </div>
+          </div>
+          <CodeTab
+            owner={owner}
+            repo={repo}
+            branch={branch}
+            onBranchChange={(b) => setBranchAndTab(b)}
+            treeView={treeView}
+          />
+        </>
       )}
       {tab === "commits" && (
         <>
