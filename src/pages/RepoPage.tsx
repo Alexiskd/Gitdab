@@ -11,6 +11,7 @@ import PullsTab from "../components/PullsTab";
 import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
 import VisualisationMerge from "../components/graph/VisualisationMerge";
+import { AiConnectorPanel, HostingPanel } from "../components/web/EmbedPanels";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -176,6 +177,8 @@ export default function RepoPage() {
 
       <div className="w-[340px] shrink-0 sticky top-[88px] flex flex-col gap-3 max-h-[calc(100vh-100px)] overflow-y-auto max-lg:w-full max-lg:static">
         <VisualisationMerge owner={owner} repo={repo} branch={branch || repoData.default_branch} />
+        <AiConnectorPanel />
+        <HostingPanel />
       </div>
     </div>
   );
