@@ -4,14 +4,17 @@ import { gh, decodeBase64, BINARY_EXT } from "../api/github";
 import type { ContentEntry, Branch } from "../api/github";
 import StepViewer from "./step/StepViewer";
 import FileTree3D from "./tree/FileTree3D";
+import FileTreeFlat from "./tree/FileTreeFlat";
+import type { TreeViewMode } from "../pages/RepoPage";
 
 const STEP_EXT = /\.(step|stp)$/i;
 
-export default function CodeTab({ owner, repo, branch, onBranchChange }: {
+export default function CodeTab({ owner, repo, branch, onBranchChange, treeView }: {
   owner: string;
   repo: string;
   branch: string;
   onBranchChange: (b: string) => void;
+  treeView: TreeViewMode;
 }) {
   const [params] = useSearchParams();
   const path = params.get("p") ?? "";
@@ -85,8 +88,12 @@ export default function CodeTab({ owner, repo, branch, onBranchChange }: {
         </span>
       </div>
 
-      {!payload.file && (
+      {!payload.file && treeView === "3d" && (
         <FileTree3D owner={owner} repo={repo} branch={branch} navPath={nav} />
+      )}
+
+      {!payload.file && treeView === "flat" && payload.entries && (
+        <FileTreeFlat entries={payload.entries} path={path} navPath={nav} />
       )}
 
       {payload.file && STEP_EXT.test(payload.file.name) && (

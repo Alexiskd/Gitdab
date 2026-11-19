@@ -207,7 +207,12 @@ function TreeNodeMesh({ p, hovered, setHovered, onToggleDir, onOpenFile, labelAl
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={isHovered ? 0.95 : 0.4} roughness={0.4} />
       </mesh>
       {(labelAll || node.kind === "dir" || isHovered) && (
-        <Html center distanceFactor={20} zIndexRange={[30, 10]}>
+        <Html
+          center
+          distanceFactor={20}
+          zIndexRange={[30, 10]}
+          style={{ pointerEvents: "none", userSelect: "none" }}
+        >
           <span
             style={{
               whiteSpace: "nowrap",
