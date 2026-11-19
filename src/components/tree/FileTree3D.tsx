@@ -9,6 +9,7 @@ import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import Dialog from "@mui/material/Dialog";
@@ -381,6 +382,8 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
   const [truncated, setTruncated] = useState(false);
   const [fileCount, setFileCount] = useState(0);
   const [expanded, setExpanded] = useState<Set<string>>(new Set([""]));
+  const [goAll, setGoAll] = useState(false);
+  const [goExpanded, setGoExpanded] = useState<Set<string>>(new Set([""]));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -441,7 +444,30 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
     };
   }, [fileReq, owner, repo, branch]);
 
+  const allDirs = useMemo(() => {
+    const dirs = new Set<string>([""]);
+    const walk = (n: TreeNode) => {
+      if (n.kind === "dir") dirs.add(n.path);
+      n.children.forEach(walk);
+    };
+    if (root) walk(root);
+    return dirs;
+  }, [root]);
+
+  useEffect(() => {
+    if (goAll) setGoExpanded(new Set(allDirs));
+  }, [goAll, allDirs]);
+
   const toggleDir = (path: string) => {
+    if (goAll) {
+      setGoExpanded((prev) => {
+        const next = new Set(prev);
+        if (next.has(path)) next.delete(path);
+        else next.add(path);
+        return next;
+      });
+      return;
+    }
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(path)) next.delete(path);
@@ -451,6 +477,18 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
   };
 
   const openFile = (n: TreeNode) => setFileReq(n);
+
+  const goView = useMemo(() => {
+    if (!goAll || !root) return null;
+    const copy = (n: TreeNode): TreeNode => ({
+      ...n,
+      children: n.children.filter((c) => c.kind === "dir").map((c) => copy(c)),
+    });
+    return { tree: copy(root), expanded: goExpanded };
+  }, [goAll, root, goExpanded]);
+
+  const sceneRoot = goView?.tree ?? root;
+  const sceneExpanded = goAll ? goExpanded : expanded;
 
   return (
     <Paper
@@ -506,6 +544,32 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
         {truncated && (
           <Chip size="small" label="extrait" sx={{ bgcolor: "#161b22", border: "1px solid #30363d", color: "text.secondary", fontSize: 10, height: 20 }} />
         )}
+        <Button
+          size="small"
+          disableElevation
+          variant={goAll ? "contained" : "outlined"}
+          onClick={() => setGoAll((v) => !v)}
+          aria-pressed={goAll}
+          sx={{
+            minWidth: 0,
+            px: 1.2,
+            height: 24,
+            fontSize: 11,
+            fontWeight: 700,
+            fontFamily: "ui-monospace, Menlo, monospace",
+            lineHeight: 1,
+            color: goAll ? "#050b14" : "#58a6ff",
+            borderColor: "#58a6ff",
+            bgcolor: goAll ? "#58a6ff" : "transparent",
+            "&:hover": {
+              borderColor: "#79b8ff",
+              color: goAll ? "#050b14" : "#79b8ff",
+              bgcolor: goAll ? "#79b8ff" : "rgba(88, 166, 255, 0.12)",
+            },
+          }}
+        >
+          Go-
+        </Button>
       </Box>
 
       {error && (
@@ -534,13 +598,17 @@ export default function FileTree3D({ owner, repo, branch, navPath }: {
         >
           <Canvas dpr={[1, 2]} camera={{ fov: 50, position: [0, 0, 14] }}>
             <color attach="background" args={["#050b14"]} />
-            <TreeScene root={root} expanded={expanded} onToggleDir={toggleDir} onOpenFile={openFile} />
+            {sceneRoot && (
+              <TreeScene root={sceneRoot} expanded={sceneExpanded} onToggleDir={toggleDir} onOpenFile={openFile} />
+            )}
           </Canvas>
           <Typography
             variant="caption"
             sx={{ position: "absolute", left: 10, bottom: 8, color: "text.secondary", pointerEvents: "none" }}
           >
-            clic dossier : déployer · clic fichier : aperçu · glisser : orbiter · molette : zoom · flèches : orbiter · rotation auto
+            {goAll
+              ? "Go- actif : dossiers seuls, tout déplié · clic dossier : replier / déplier"
+              : "clic dossier : déployer · clic fichier : aperçu · glisser : orbiter · molette : zoom · flèches : orbiter · rotation auto"}
           </Typography>
           <Box sx={{ position: "absolute", right: 10, top: 8, display: "flex", gap: 1, pointerEvents: "none" }}>
             {[
