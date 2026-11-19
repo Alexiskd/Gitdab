@@ -14,27 +14,31 @@ export default function IssuesTab({ owner, repo }: { owner: string; repo: string
     return () => { cancelled = true; };
   }, [owner, repo]);
 
-  if (error) return <div className="error-box">{error}</div>;
-  if (!issues) return <div className="spinner-line">Chargement des issues…</div>;
-  if (issues.length === 0) return <div className="empty-state">Aucune issue.</div>;
+  if (error) return <div className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 my-4 text-danger">{error}</div>;
+  if (!issues) return <div className="py-8 text-center text-muted tracking-[2px]">Chargement des issues…</div>;
+  if (issues.length === 0) return <div className="text-center text-muted py-12">Aucune issue.</div>;
 
   return (
-    <div className="list-box">
+    <div className="rounded-lg border border-line overflow-hidden bg-canvas">
       {issues.map((issue: IssueItem) => (
-        <div className="list-row" key={issue.id}>
-          <span className={`state-badge ${issue.state === "open" ? "open" : "closed"}`}>
+        <div className="flex gap-3.5 px-4 py-3 border-b border-hairline last:border-b-0 items-start bg-canvas" key={issue.id}>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${
+              issue.state === "open" ? "bg-open text-white" : "bg-danger text-white"
+            }`}
+          >
             {issue.state === "open" ? "☰ ouverte" : "✓ fermée"}
           </span>
-          <div style={{ minWidth: 0 }}>
-            <a className="title" href={issue.html_url} target="_blank" rel="noreferrer">
-              {issue.title} <span className="muted">#{issue.number}</span>
+          <div className="min-w-0">
+            <a className="font-semibold text-fg no-underline hover:underline" href={issue.html_url} target="_blank" rel="noreferrer">
+              {issue.title} <span className="text-muted font-normal">#{issue.number}</span>
             </a>
-            <div className="sub">
+            <div className="text-muted text-xs mt-0.5">
               {issue.user?.login} · {timeAgo(issue.created_at)}
               {issue.labels?.length > 0 && (
                 <span style={{ marginLeft: 8 }}>
                   {issue.labels.map((l) => (
-                    <span key={l.name} className="label-tag" style={{ color: `#${l.color}` }}>
+                    <span key={l.name} className="inline-block rounded-full px-2 py-px text-[11px] font-semibold border border-line mr-1" style={{ color: `#${l.color}` }}>
                       {l.name}
                     </span>
                   ))}

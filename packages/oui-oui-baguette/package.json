@@ -1,0 +1,21 @@
+{
+  "name": "oui-oui-baguette",
+  "version": "1.0.0",
+  "description": "Couche de thèmes React french-luxury pour MUI + Tailwind (Balmain, Goyard, Lacoste).",
+  "type": "module",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./style.css": "./src/baguette.css"
+  },
+  "files": ["src"],
+  "peerDependencies": {
+    "@emotion/react": ">=11.14.0",
+    "@emotion/styled": ">=11.14.0",
+    "@mui/material": ">=6.0.0",
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0",
+    "tailwindcss": ">=4.0.0"
+  }
+}

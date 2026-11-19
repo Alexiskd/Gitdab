@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import MenuItem from "@mui/material/MenuItem";
+import TextField from "@mui/material/TextField";
 import { gh, decodeBase64, BINARY_EXT } from "../api/github";
 import type { ContentEntry, Branch } from "../api/github";
 import StepViewer from "./step/StepViewer";
@@ -58,21 +60,27 @@ export default function CodeTab({ owner, repo, branch, onBranchChange, treeView 
     return () => { cancelled = true; };
   }, [owner, repo, branch, payload]);
 
-  if (error) return <div className="error-box">{error}</div>;
-  if (!payload) return <div className="spinner-line">Chargement du code…</div>;
+  if (error) return <div className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 my-4 text-danger">{error}</div>;
+  if (!payload) return <div className="py-8 text-center text-muted tracking-[2px]">Chargement du code…</div>;
 
   const nav = (p: string) => `/${owner}/${repo}?${branch ? `branch=${branch}&` : ""}${p ? `p=${p}` : ""}`;
 
   return (
     <div>
-      <div className="branch-select">
-        <select value={branch} onChange={(e) => onBranchChange(e.target.value)}>
-          {branches.length === 0 && <option value="">Branche par défaut</option>}
+      <div className="mb-3.5 flex gap-2.5 items-center flex-wrap">
+        <TextField
+          select
+          size="small"
+          value={branch}
+          onChange={(e) => onBranchChange(e.target.value)}
+          sx={{ minWidth: 200, "& .MuiOutlinedInput-root": { background: "var(--bg-raise)", borderRadius: 2 } }}
+        >
+          {branches.length === 0 && <MenuItem value="">Branche par défaut</MenuItem>}
           {branches.map((b) => (
-            <option key={b.name} value={b.name}>{b.name}</option>
+            <MenuItem key={b.name} value={b.name}>{b.name}</MenuItem>
           ))}
-        </select>
-        <span className="muted">
+        </TextField>
+        <span className="text-muted">
           <Link to={nav("")}>{repo}</Link>
           {path &&
             path.split("/").map((part, i, arr) => {
@@ -97,19 +105,19 @@ export default function CodeTab({ owner, repo, branch, onBranchChange, treeView 
       )}
 
       {payload.file && STEP_EXT.test(payload.file.name) && (
-        <div className="step-split">
-          <div className="step-panel">
-            <div className="readme-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className="file-icon file" style={{ color: "#6ea8ff" }}>◆</span>
+        <div className="flex gap-3.5 items-stretch mt-1 max-[980px]:flex-col">
+          <div className="flex-[2.3] min-w-0 rounded-lg border border-line overflow-hidden bg-sunken">
+            <div className="flex items-center gap-2 px-4 py-2.5 border-b border-line font-semibold text-[13px]">
+              <span className="text-muted" style={{ color: "#6ea8ff" }}>◆</span>
               Prévisualisation 3D · {payload.file.name}
             </div>
-            <div className="step-viewer-wrap">
+            <div className="h-[max(62vh,480px)]">
               <StepViewer owner={owner} repo={repo} path={path} branch={branch} fileName={payload.file.name} />
             </div>
           </div>
-          <div className="readme-box step-code">
-            <div className="readme-title">{payload.file.name}</div>
-            <pre className="markdown-body">
+          <div className="flex-1 min-w-0 mt-0 self-stretch border border-line rounded-lg overflow-hidden bg-surface">
+            <div className="px-4 py-2.5 border-b border-line font-semibold text-[13px]">{payload.file.name}</div>
+            <pre className="markdown-body" style={{ maxHeight: "62vh" }}>
               <code>{payload.file.content || "(aperçu du texte indisponible — fichier trop volumineux pour un affichage texte)"}</code>
             </pre>
           </div>
@@ -117,8 +125,8 @@ export default function CodeTab({ owner, repo, branch, onBranchChange, treeView 
       )}
 
       {payload.file && !STEP_EXT.test(payload.file.name) && (
-        <div className="readme-box">
-          <div className="readme-title">{payload.file.name}</div>
+        <div className="border border-line rounded-lg overflow-hidden bg-surface">
+          <div className="px-4 py-2.5 border-b border-line font-semibold text-[13px]">{payload.file.name}</div>
           <pre className="markdown-body">
             <code>{payload.file.content}</code>
           </pre>
@@ -126,8 +134,8 @@ export default function CodeTab({ owner, repo, branch, onBranchChange, treeView 
       )}
 
       {!payload.file && readmeContent !== null && (
-        <div className="readme-box">
-          <div className="readme-title">README</div>
+        <div className="border border-line rounded-lg mt-5 overflow-hidden bg-surface">
+          <div className="px-4 py-2.5 border-b border-line font-semibold text-[13px]">README</div>
           <pre className="markdown-body">
             <code>{readmeContent}</code>
           </pre>

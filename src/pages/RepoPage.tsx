@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import Fab from "@mui/material/Fab";
+import Tooltip from "@mui/material/Tooltip";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import { gh, timeAgo } from "../api/github";
 import type { Repo } from "../api/github";
 import CodeTab from "../components/CodeTab";
@@ -10,9 +15,6 @@ import IssuesTab from "../components/IssuesTab";
 import NotFound from "../components/NotFound";
 import GitGraph2D from "../components/graph/GitGraph2D";
 import GitGraphPanel from "../components/graph/GitGraphPanel";
-import Fab from "@mui/material/Fab";
-import Tooltip from "@mui/material/Tooltip";
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
 
 const TABS = [
   { id: "code", label: "Code" },
@@ -74,7 +76,7 @@ export default function RepoPage() {
   }, [owner, repo]);
 
   if (error) return <NotFound message={error} />;
-  if (!repoData) return <div className="spinner-line">Chargement du dépôt…</div>;
+  if (!repoData) return <div className="py-8 text-center text-muted tracking-[2px]">Chargement du dépôt…</div>;
 
   const update = (key: string, value?: string) => {
     const next = new URLSearchParams(searchParams);
@@ -93,37 +95,38 @@ export default function RepoPage() {
   };
 
   return (
-    <div className="repo-shell">
-      <div className="repo-main">
-      <div className="repo-crumbs" style={{ marginBottom: 8, fontSize: 18 }}>
-        <Link to={`/${owner}`}>{owner}</Link>
-        <span className="muted">/</span>
-        <Link to={`/${owner}/${repo}`}>{repo}</Link>
-        {repoData.fork && <span className="branch-default">fork</span>}
+    <div className="flex gap-[18px] items-start relative max-lg:flex-col-reverse">
+      <div className="flex-1 min-w-0">
+      <div className="text-base flex gap-1.5 items-center" style={{ marginBottom: 8 }}>
+        <Link to={`/${owner}`} className="font-semibold">{owner}</Link>
+        <span className="text-muted">/</span>
+        <Link to={`/${owner}/${repo}`} className="font-semibold">{repo}</Link>
+        {repoData.fork && <span className="text-muted text-xs border border-line rounded-full px-2 py-0">fork</span>}
         <a href={repoData.html_url} target="_blank" rel="noreferrer" style={{ fontSize: 13, marginLeft: 12 }}>
           voir sur GitHub ↗
         </a>
       </div>
 
-      <div className="repo-stats" style={{ display: "flex", gap: 18, color: "var(--text-dim)", marginBottom: 16, fontSize: 13, flexWrap: "wrap" }}>
+      <div className="flex gap-[18px] text-muted mb-4 text-[13px] flex-wrap">
         <span>★ {repoData.stargazers_count.toLocaleString("fr-FR")}</span>
         <span>forks · {repoData.forks_count.toLocaleString("fr-FR")}</span>
         <span>issues ouvertes · {repoData.open_issues_count.toLocaleString("fr-FR")}</span>
         {repoData.language && (
           <span>
-            <span className="lang-dot" style={{ background: "var(--accent)" }} />
+            <span className="inline-block w-2.5 h-2.5 rounded-full mr-1 align-middle" style={{ background: "var(--accent)" }} />
             {repoData.language}
           </span>
         )}
         <span>mise à jour {timeAgo(repoData.updated_at)}</span>
       </div>
 
-      <nav className="tab-bar">
+      <nav className="flex gap-1 border-b border-line mb-5 flex-wrap">
         {TABS.map((t) => (
           <a
             key={t.id}
-            className={tab === t.id ? "active" : ""}
-            style={{ cursor: "pointer" }}
+            className={`px-4 py-2 text-fg border-b-2 border-transparent flex items-center gap-2 cursor-pointer hover:no-underline ${
+              tab === t.id ? "border-b-[#f78166] font-semibold" : "hover:border-b-line"
+            }`}
             onClick={() => update("t", t.id === "code" ? undefined : t.id)}
           >
             {t.label}
@@ -133,21 +136,17 @@ export default function RepoPage() {
 
       {tab === "code" && (
         <>
-          <div className="tree-mode-row">
-            <div className="tree-mode-toggle" role="group" aria-label="Mode d'affichage de l'arborescence">
-              <button
-                className={treeView === "flat" ? "active" : ""}
-                onClick={() => changeTreeView("flat")}
-              >
-                2D plat
-              </button>
-              <button
-                className={treeView === "3d" ? "active" : ""}
-                onClick={() => changeTreeView("3d")}
-              >
-                3D
-              </button>
-            </div>
+          <div className="flex justify-end mb-2.5">
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={treeView}
+              onChange={(_, v) => v && changeTreeView(v)}
+              aria-label="Mode d'affichage de l'arborescence"
+            >
+              <ToggleButton value="flat">2D plat</ToggleButton>
+              <ToggleButton value="3d">3D</ToggleButton>
+            </ToggleButtonGroup>
           </div>
           <CodeTab
             owner={owner}
@@ -160,7 +159,7 @@ export default function RepoPage() {
       )}
       {tab === "commits" && (
         <>
-          <p className="muted" style={{ marginTop: 0 }}>
+          <p className="text-muted" style={{ marginTop: 0 }}>
             branche : <strong>{branch || repoData.default_branch}</strong>
           </p>
           <CommitsTab owner={owner} repo={repo} branch={branch || repoData.default_branch} />
@@ -180,7 +179,7 @@ export default function RepoPage() {
 
       </div>
 
-      <div className="graph-side">
+      <div className="w-[340px] shrink-0 sticky top-[88px] flex flex-col gap-3 max-h-[calc(100vh-100px)] overflow-y-auto max-lg:w-full max-lg:static">
         <GitGraph2D owner={owner} repo={repo} branch={branch || repoData.default_branch} />
       </div>
 

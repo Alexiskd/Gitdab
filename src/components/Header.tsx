@@ -3,10 +3,6 @@ import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import { THEME_META } from "../theme";
-import type { ThemeId } from "../theme";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -15,14 +11,18 @@ import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import KeyOffIcon from "@mui/icons-material/KeyOff";
 import logoWhite from "../assets/logo-white.png";
 import { getRateLimit, getToken, setToken, subscribeRateLimit } from "../api/github";
+import { THEME_META } from "../theme";
+import type { BaguetteId } from "../theme";
 
 export default function Header({ themeId, onThemeChange }: {
-  themeId: ThemeId;
-  onThemeChange: (id: ThemeId) => void;
+  themeId: BaguetteId;
+  onThemeChange: (id: BaguetteId) => void;
 }) {
   const [rate, setRate] = useState(getRateLimit());
   const [q, setQ] = useState("");
@@ -67,29 +67,35 @@ export default function Header({ themeId, onThemeChange }: {
   }
 
   return (
-    <header className="site-header">
-      <Link to="/" className="logo">
-        <img src={logoWhite} alt="Gitdab" className="logo-img" />
+    <header className="sticky top-0 z-20 flex items-center gap-4 px-7 py-4 border-b border-line bg-sunken">
+      <Link to="/" className="font-extrabold text-[21px] tracking-wide text-fg flex items-center gap-2 no-underline hover:opacity-85">
+        <img src={logoWhite} alt="Gitdab" className="h-[46px] w-auto block" />
       </Link>
 
       <form onSubmit={submit}>
-        <input
+        <TextField
           placeholder="Explorer un utilisateur, une organisation ou un dépôt…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          style={{ width: 300 }}
           aria-label="Recherche"
+          variant="outlined"
+          size="small"
+          sx={{ width: 300, "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
         />
       </form>
 
-      <span className={rate.remaining !== null ? `rate-pill${low ? " warn" : ""}` : "rate-pill"}>
+      <span
+        className={`ml-auto text-xs text-muted border border-line rounded-full px-2.5 py-0.5 whitespace-nowrap${
+          low ? " border-danger/50 text-danger" : ""
+        }`}
+      >
         {rate.remaining !== null
           ? `API : ${rate.remaining}/${rate.limit} req${rate.authenticated ? " 🔒" : ""}`
           : "API GitHub · 2026-03-10"}
       </span>
 
-      <span className="clock-pill" aria-label="Heure locale">
-        🕒 {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+      <span className="text-xs text-muted border border-line rounded-full px-2.5 py-0.5 whitespace-nowrap tabular-nums font-mono" aria-label="Heure locale">
+        🕕 {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
       </span>
 
       <ToggleButtonGroup
@@ -102,10 +108,7 @@ export default function Header({ themeId, onThemeChange }: {
       >
         {THEME_META.map((t) => (
           <ToggleButton key={t.id} value={t.id} aria-label={`Thème ${t.label}`} sx={{ px: 1.3, gap: 1 }}>
-            <Box
-              component="span"
-              sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: t.dot }}
-            />
+            <Box component="span" sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: t.dot }} />
             {t.label}
           </ToggleButton>
         ))}

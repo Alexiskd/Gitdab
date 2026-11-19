@@ -26,21 +26,21 @@ export default function FileTreeFlat({ entries, path, navPath }: {
   const parentPath = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 
   return (
-    <div className="file-table">
+    <div className="rounded-lg border border-line overflow-hidden">
       {path !== "" && (
-        <Link className="file-row muted" to={navPath(parentPath)}>
-          <span className="file-icon">…</span>
+        <Link className="flex items-center gap-2.5 px-4 py-2 text-muted no-underline hover:bg-surface hover:no-underline border-b border-hairline" to={navPath(parentPath)}>
+          <span className="text-muted">…</span>
           <span>..</span>
         </Link>
       )}
       {sorted.length === 0 && (
-        <div className="file-row muted">Ce dossier est vide</div>
+        <div className="flex items-center gap-2.5 px-4 py-2 text-muted">Ce dossier est vide</div>
       )}
       {sorted.map((e) => (
-        <Link key={e.path} className="file-row" to={navPath(e.path)}>
-          <span className={`file-icon ${e.type}`}>{ICONS[e.type]}</span>
-          <span style={{ fontWeight: e.type === "dir" ? 600 : 400 }}>{e.name}</span>
-          {e.type !== "dir" && <span className="size">{formatSize(e.size)}</span>}
+        <Link key={e.path} className="flex items-center gap-2.5 px-4 py-2 text-fg border-b border-hairline last:border-b-0 hover:bg-surface hover:no-underline" to={navPath(e.path)}>
+          <span className={e.type === "dir" ? "text-[#54aeff]" : "text-muted"}>{ICONS[e.type]}</span>
+          <span className={e.type === "dir" ? "font-semibold" : ""}>{e.name}</span>
+          {e.type !== "dir" && <span className="ml-auto text-muted text-xs">{formatSize(e.size)}</span>}
         </Link>
       ))}
     </div>

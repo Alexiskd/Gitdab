@@ -79,8 +79,8 @@ export default function GitGraph2D({ owner, repo, branch }: {
 
   const nodes = useMemo(() => (commits ? layoutGraph(commits) : null), [commits]);
 
-  if (error) return <div className="error-box">{error}</div>;
-  if (!nodes) return <div className="spinner-line">Chargement du graphe…</div>;
+  if (error) return <div className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 my-4 text-danger">{error}</div>;
+  if (!nodes) return <div className="py-8 text-center text-muted tracking-[2px]">Chargement du graphe…</div>;
 
   const width = 900;
   const laneGap = 26;
