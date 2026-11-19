@@ -12,7 +12,9 @@ import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
+import Chip from "@mui/material/Chip";
 import KeyOffIcon from "@mui/icons-material/KeyOff";
+import { BaguetteClockIcon, BaguetteLockIcon } from "../theme";
 import logoWhite from "../assets/logo-white.png";
 import { getRateLimit, getToken, setToken, subscribeRateLimit } from "../api/github";
 
@@ -77,19 +79,23 @@ export default function Header() {
         />
       </form>
 
-      <span
-        className={`ml-auto text-xs text-muted border border-line rounded-full px-2.5 py-0.5 whitespace-nowrap${
-          low ? " border-danger/50 text-danger" : ""
-        }`}
-      >
-        {rate.remaining !== null
-          ? `API : ${rate.remaining}/${rate.limit} req${rate.authenticated ? " 🔒" : ""}`
-          : "API GitHub · 2026-03-10"}
-      </span>
+      <Chip
+        icon={<BaguetteLockIcon fontSize="small" />}
+        size="small"
+        variant="outlined"
+        color={rate.remaining === null ? "default" : low ? "error" : "default"}
+        label={rate.remaining !== null ? `API : ${rate.remaining}/${rate.limit} req` : "API GitHub · 2026-03-10"}
+        sx={{ ml: "auto", borderRadius: 999 }}
+      />
 
-      <span className="text-xs text-muted border border-line rounded-full px-2.5 py-0.5 whitespace-nowrap tabular-nums font-mono" aria-label="Heure locale">
-        🕕 {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-      </span>
+      <Chip
+        icon={<BaguetteClockIcon fontSize="small" />}
+        size="small"
+        variant="outlined"
+        aria-label="Heure locale"
+        label={now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+        sx={{ borderRadius: 999, "& .MuiChip-label": { fontVariantNumeric: "tabular-nums", fontFamily: "ui-monospace, Menlo, monospace" } }}
+      />
 
 
       <Tooltip title={hasToken ? "Gérer votre token GitHub (actif)" : "Ajouter un token GitHub (5 000 req/h)"}>

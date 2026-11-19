@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { gh, timeAgo } from "../api/github";
 import type { IssueListResponse, IssueItem } from "../api/github";
+import { BaguetteClosedIcon, BaguetteOpenedIcon } from "../theme";
 
 export default function IssuesTab({ owner, repo }: { owner: string; repo: string }) {
   const [issues, setIssues] = useState<IssueListResponse | null>(null);
@@ -27,7 +28,12 @@ export default function IssuesTab({ owner, repo }: { owner: string; repo: string
               issue.state === "open" ? "bg-open text-white" : "bg-danger text-white"
             }`}
           >
-            {issue.state === "open" ? "☰ ouverte" : "✓ fermée"}
+            {issue.state === "open" ? (
+                    <BaguetteOpenedIcon fontSize="small" sx={{ fontSize: 18, verticalAlign: "middle", mr: 0.5 }} />
+                  ) : (
+                    <BaguetteClosedIcon fontSize="small" sx={{ fontSize: 18, verticalAlign: "middle", mr: 0.5 }} />
+                  )}
+            {issue.state === "open" ? "ouverte" : "fermée"}
           </span>
           <div className="min-w-0">
             <a className="font-semibold text-fg no-underline hover:underline" href={issue.html_url} target="_blank" rel="noreferrer">

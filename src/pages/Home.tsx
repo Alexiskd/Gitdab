@@ -4,13 +4,14 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import { gh, timeAgo } from "../api/github";
+import { BaguetteCodeIcon, BaguetteCubeIcon, BaguetteHistoryIcon, BaguetteMergeIcon } from "../theme";
 import type { Repo } from "../api/github";
 
 const FEATURES = [
-  { emoji: "🗂", title: "Code d'un dépôt", text: "Arborescence, fichiers et README navigables, commes sur GitHub." },
-  { emoji: "📜", title: "Historique", text: "Commits, branches : parcourez l'historique d'un projet en un clic." },
-  { emoji: "⇄", title: "Pull requests & Issues", text: "Discussions, statuts et labels ouverts directement ici." },
-  { emoji: "🧊", title: "Graphe 3D", text: "Visualisez branches, commits et PRs en 3D — le graphe git comme vous ne l'avez jamais vu." },
+  { Icon: BaguetteCodeIcon, title: "Code d'un dépôt", text: "Arborescence, fichiers et README navigables, commes sur GitHub." },
+  { Icon: BaguetteHistoryIcon, title: "Historique", text: "Commits, branches : parcourez l'historique d'un projet en un clic." },
+  { Icon: BaguetteMergeIcon, title: "Pull requests & Issues", text: "Discussions, statuts et labels ouverts directement ici." },
+  { Icon: BaguetteCubeIcon, title: "Graphe 3D", text: "Visualisez branches, commits et PRs en 3D — le graphe git comme vous ne l'avez jamais vu." },
 ];
 
 export default function Home() {
@@ -86,8 +87,9 @@ export default function Home() {
               }`}
               key={f.title}
             >
-              <h3 className="m-0 mb-1.5 text-[15px]">
-                {f.emoji} {f.title}
+              <h3 className="m-0 mb-1.5 text-[15px] flex items-center gap-1.5">
+                <f.Icon sx={{ fontSize: 20, color: "text.secondary" }} />
+                {f.title}
               </h3>
               <p className="m-0 text-muted text-[13px]">{f.text}</p>
             </div>

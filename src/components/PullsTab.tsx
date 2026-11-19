@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { gh, timeAgo } from "../api/github";
 import type { PullListResponse, PullItem } from "../api/github";
+import { BaguetteMergeIcon } from "../theme";
 
 export function PRBadge({ pr }: { pr: PullItem }) {
   const cls = pr.merged_at
@@ -11,7 +12,12 @@ export function PRBadge({ pr }: { pr: PullItem }) {
         ? "bg-open text-white"
         : "bg-danger text-white";
   const label = pr.merged_at ? "fusionnée" : pr.draft ? "brouillon" : pr.state === "open" ? "ouverte" : "fermée";
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${cls}`}>⇄ {label}</span>;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${cls}`}>
+      <BaguetteMergeIcon fontSize="small" sx={{ fontSize: 18, verticalAlign: "middle" }} />
+      {label}
+    </span>
+  );
 }
 
 export default function PullsTab({ owner, repo }: { owner: string; repo: string }) {

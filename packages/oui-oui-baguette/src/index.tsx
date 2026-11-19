@@ -6,6 +6,8 @@ import { getBaguettePalette } from "./palettes";
 import { BAGUETTE_PALETTES, DEFAULT_BAGUETTE_ID } from "./palettes";
 import type { BaguetteId } from "./palettes";
 
+export * from "./icons";
+
 export const THEME_META = BAGUETTE_PALETTES.map(({ id, label, dot }) => ({ id, label, dot }));
 
 export type { BaguetteId, BaguetteScheme, BaguettePalette } from "./palettes";
