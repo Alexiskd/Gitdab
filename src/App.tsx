@@ -1,15 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import CssBaseline from "@mui/material/CssBaseline";
 import Header from "./components/Header";
 import Home from "./pages/Home";
 import RepoPage from "./pages/RepoPage";
-import {
-  BaguetteProvider,
-  initialThemeId,
-  persistThemeId,
-} from "./theme";
-import type { BaguetteId } from "./theme";
+import { BaguetteProvider, initialThemeId } from "./theme";
 
 const ARROW_KEYS = new Set([
   "ArrowUp",
@@ -19,13 +14,6 @@ const ARROW_KEYS = new Set([
 ]);
 
 export default function App() {
-  const [themeId, setThemeId] = useState<BaguetteId>(initialThemeId);
-
-  const changeTheme = (id: BaguetteId) => {
-    setThemeId(id);
-    persistThemeId(id);
-  };
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!ARROW_KEYS.has(e.key)) return;
@@ -43,10 +31,10 @@ export default function App() {
   }, []);
 
   return (
-    <BaguetteProvider id={themeId}>
+    <BaguetteProvider id={initialThemeId()}>
       <CssBaseline />
       <BrowserRouter>
-        <Header themeId={themeId} onThemeChange={changeTheme} />
+        <Header />
         <div className="mx-auto max-w-[1280px] px-6 py-6">
           <Routes>
             <Route path="/" element={<Home />} />

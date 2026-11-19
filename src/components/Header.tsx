@@ -11,19 +11,12 @@ import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import KeyOffIcon from "@mui/icons-material/KeyOff";
 import logoWhite from "../assets/logo-white.png";
 import { getRateLimit, getToken, setToken, subscribeRateLimit } from "../api/github";
-import { THEME_META } from "../theme";
-import type { BaguetteId } from "../theme";
 
-export default function Header({ themeId, onThemeChange }: {
-  themeId: BaguetteId;
-  onThemeChange: (id: BaguetteId) => void;
-}) {
+export default function Header() {
   const [rate, setRate] = useState(getRateLimit());
   const [q, setQ] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -98,21 +91,6 @@ export default function Header({ themeId, onThemeChange }: {
         🕕 {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
       </span>
 
-      <ToggleButtonGroup
-        size="small"
-        exclusive
-        value={themeId}
-        onChange={(_, v) => v && onThemeChange(v)}
-        aria-label="Thème de l'interface"
-        sx={{ ml: 0.5 }}
-      >
-        {THEME_META.map((t) => (
-          <ToggleButton key={t.id} value={t.id} aria-label={`Thème ${t.label}`} sx={{ px: 1.3, gap: 1 }}>
-            <Box component="span" sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: t.dot }} />
-            {t.label}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
 
       <Tooltip title={hasToken ? "Gérer votre token GitHub (actif)" : "Ajouter un token GitHub (5 000 req/h)"}>
         <IconButton size="small" onClick={openDialog} color={hasToken ? "success" : "default"} aria-label="Token GitHub">

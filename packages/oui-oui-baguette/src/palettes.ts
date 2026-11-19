@@ -1,6 +1,6 @@
 import type { ThemeOptions } from "@mui/material/styles";
 
-export type BaguetteId = "naturel" | "crocodile";
+export type BaguetteId = "naturel";
 
 export type BaguetteScheme = "light" | "dark";
 
@@ -45,45 +45,6 @@ export const BAGUETTE_PALETTES: BaguettePalette[] = [
         text: { primary: "#2b2118", secondary: "#7a6a52" },
       },
       shape: { borderRadius: 18 },
-      typography: {
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
-        fontSize: 13,
-      },
-      components: { MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } } },
-    },
-  },
-  {
-    id: "crocodile",
-    label: "Crocodile",
-    dot: "#0b6b46",
-    scheme: "light",
-    vars: {
-      "--bg": "#fafcfb",
-      "--bg-inset": "#eef3f0",
-      "--bg-raise": "#ffffff",
-      "--border": "#d7e2da",
-      "--border-soft": "#e2ebe5",
-      "--text": "#17251f",
-      "--text-dim": "#5d7268",
-      "--accent": "#0b6b46",
-      "--green": "#1f8a5f",
-      "--green-text": "#0b6b46",
-      "--red": "#c0392b",
-      "--merged": "#6b4fa0",
-      "--shadow": "0 1px 3px rgba(23, 37, 31, 0.06), 0 10px 28px rgba(23, 37, 31, 0.08)",
-    },
-    mui: {
-      palette: {
-        mode: "light",
-        primary: { main: "#0b6b46" },
-        success: { main: "#1f8a5f" },
-        error: { main: "#c0392b" },
-        background: { default: "#fafcfb", paper: "#ffffff" },
-        divider: "#d7e2da",
-        text: { primary: "#17251f", secondary: "#5d7268" },
-      },
-      shape: { borderRadius: 12 },
       typography: {
         fontFamily:
           '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
