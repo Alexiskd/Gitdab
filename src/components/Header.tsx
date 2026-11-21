@@ -79,6 +79,16 @@ export default function Header() {
         />
       </form>
 
+      <Button
+        component={Link}
+        to="/chat"
+        size="small"
+        variant="outlined"
+        sx={{ borderRadius: 2, textTransform: "none" }}
+      >
+        Chat IA
+      </Button>
+
       <Chip
         icon={<BaguetteLockIcon fontSize="small" />}
         size="small"
