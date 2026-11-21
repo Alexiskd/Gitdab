@@ -23,6 +23,12 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const TAB_IDS: string[] = TABS.map((t) => t.id);
+
+function toTabId(value: string | null | undefined): TabId {
+  return value && TAB_IDS.includes(value) ? (value as TabId) : "code";
+}
+
 export type TreeViewMode = "3d" | "flat";
 
 const TREE_VIEW_KEY = "gitdab_tree_view";
@@ -40,9 +46,16 @@ function initialTreeView(): TreeViewMode {
 
 
 export default function RepoPage() {
-  const { owner = "", repo = "" } = useParams();
+  const routeParams = useParams();
+  const { owner = "", repo = "" } = routeParams;
+  const splat = routeParams["*"] ?? "";
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = (searchParams.get("t") ?? "code") as TabId;
+  // Onglet issu du chemin d'URL (/commits, /issues, ...) avec repli
+  // sur l'ancien paramètre ?t= pour les URLs existantes.
+  const pathTab = toTabId(splat.split("/")[0]?.toLowerCase());
+  const tab: TabId = TAB_IDS.includes(splat.split("/")[0]?.toLowerCase() ?? "")
+    ? pathTab
+    : toTabId(searchParams.get("t"));
   const branch = searchParams.get("branch") ?? "";
 
   const [repoData, setRepoData] = useState<Repo | null>(null);
@@ -74,13 +87,6 @@ export default function RepoPage() {
   if (error) return <NotFound message={error} />;
   if (!repoData) return <div className="py-8 text-center text-muted tracking-[2px]">Chargement du dépôt…</div>;
 
-  const update = (key: string, value?: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (value === undefined) next.delete(key);
-    else next.set(key, value);
-    setSearchParams(next);
-  };
-
   const setBranchAndTab = (b: string, t?: string) => {
     const next = new URLSearchParams(searchParams);
     if (b && b !== repoData.default_branch) next.set("branch", b);
@@ -88,6 +94,18 @@ export default function RepoPage() {
     next.delete("p");
     if (t) next.set("t", t.toLowerCase());
     setSearchParams(next);
+  };
+
+  // Chemin d'URL d'un onglet : /:owner/:repo, /:owner/:repo/commits, ...
+  // Les autres paramètres (?branch=, ?p=) sont conservés.
+  const tabTo = (id: TabId) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("t");
+    const search = next.toString();
+    return {
+      pathname: `/${owner}/${repo}${id === "code" ? "" : `/${id}`}`,
+      search: search ? `?${search}` : "",
+    };
   };
 
   return (
@@ -118,15 +136,15 @@ export default function RepoPage() {
 
       <nav className="flex gap-1 border-b border-line mb-5 flex-wrap">
         {TABS.map((t) => (
-          <a
+          <Link
             key={t.id}
+            to={tabTo(t.id)}
             className={`px-4 py-2 text-fg border-b-2 border-transparent flex items-center gap-2 cursor-pointer hover:no-underline ${
               tab === t.id ? "border-b-[#f78166] font-semibold" : "hover:border-b-line"
             }`}
-            onClick={() => update("t", t.id === "code" ? undefined : t.id)}
           >
             {t.label}
-          </a>
+          </Link>
         ))}
       </nav>
 
