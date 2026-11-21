@@ -25,6 +25,20 @@ npm run dev      # http://localhost:5173
 npm run build    # build de production dans dist/
 ```
 
+## Chat Mistral (`mistral-small-latest`)
+
+Une interface de chat minimale sur [`/chat`](http://localhost:5173/chat) (bouton **Chat IA** dans l'en-tête) appelle l'API Mistral avec le **SDK TypeScript officiel** [`@mistralai/mistralai`](https://github.com/mistralai/client-ts). La clé `MISTRAL_API_KEY` ne quitte **jamais le serveur** : elle est lue uniquement par le plugin Vite `server/mistral-chat.ts`, qui expose `POST /api/chat` en dev comme en preview.
+
+```bash
+npm install
+cp .env.example .env        # puis renseignez MISTRAL_API_KEY dans .env
+npm run dev                 # http://localhost:5173/chat
+# ou build de production servi avec le même endpoint :
+npm run build && npm run preview   # http://localhost:4173/chat
+```
+
+Contrat de l'API interne : `POST /api/chat` avec `{ "messages": [{ "role": "user", "content": "…" }] }` renvoie `{ "reply": "…" }` (modèle `mistral-small-latest`).
+
 ## Limites connues
 
 - Sans token, l'API GitHub autorise **60 requêtes/heure** par IP ; un compteur s'affiche dans l'en-tête. Les résultats sont mis en cache 5 minutes.

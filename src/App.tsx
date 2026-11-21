@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import CssBaseline from "@mui/material/CssBaseline";
 import Header from "./components/Header";
+import ChatPage from "./pages/ChatPage";
 import Home from "./pages/Home";
 import RepoPage from "./pages/RepoPage";
 import { BaguetteProvider, initialThemeId } from "./theme";
@@ -38,6 +39,7 @@ export default function App() {
         <div className="mx-auto max-w-[1280px] px-6 py-6">
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/chat" element={<ChatPage />} />
             <Route path="/:owner" element={<Home />} />
             <Route path="/:owner/:repo/*" element={<RepoPage />} />
             <Route
