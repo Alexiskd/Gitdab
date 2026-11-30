@@ -23,10 +23,14 @@ CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if "." in h and h 
 # URL de retour France Travail Connect (sinon déduite de la requête)
 FT_REDIRECT_URI = os.environ.get("FT_REDIRECT_URI", "")
 
+# Mot de passe de la machine Ubuntu (navigateur distant + bot)
+VM_PASSWORD = os.environ.get("VM_PASSWORD", "")
+
 INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.staticfiles",
     "offres",
+    "vm",
 ]
 
 MIDDLEWARE = [

@@ -3,6 +3,7 @@ import { api, candidatures } from "./api.js";
 import LoginPage from "./components/LoginPage.jsx";
 import OffresPage from "./components/OffresPage.jsx";
 import CandidaturesPage from "./components/CandidaturesPage.jsx";
+import MachinePage from "./components/MachinePage.jsx";
 
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = chargement
@@ -50,6 +51,9 @@ export default function App() {
           >
             Mes candidatures ({mesCandidatures.length})
           </button>
+          <button className={tab === "machine" ? "tab active" : "tab"} onClick={() => setTab("machine")}>
+            Machine
+          </button>
         </nav>
         <div className="user">
           {user ? `${user.prenom} ${user.nom}`.trim() || user.email : "Invité"}
@@ -59,7 +63,9 @@ export default function App() {
         </div>
       </header>
 
-      {tab === "offres" ? (
+      {tab === "machine" ? (
+        <MachinePage />
+      ) : tab === "offres" ? (
         <OffresPage
           applied={new Set(mesCandidatures.map((c) => c.id))}
           onApply={(offre) => setMesCandidatures(candidatures.add(offre))}

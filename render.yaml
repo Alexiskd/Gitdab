@@ -18,3 +18,5 @@ services:
         sync: false
       - key: FT_REDIRECT_URI
         sync: false
+      - key: VM_PASSWORD
+        sync: false

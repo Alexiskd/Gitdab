@@ -60,3 +60,10 @@ python francetravail_bot.py --q "serveur" --lieu 78D --auto      # envoie tout s
 ```
 
 > Postuler en masse peut entraîner une limitation du compte par France Travail : garde des volumes raisonnables (`--max`, `--delay`).
+
+## Machine Ubuntu (depuis le téléphone)
+
+Onglet **Machine** de l'app : un Chromium headless tourne dans le conteneur Ubuntu 24.04 (image Playwright) sur Render. L'écran est affiché en direct ; on tape dessus pour cliquer, on écrit avec le champ texte. Une fois connecté à son espace candidat France Travail, on lance le bot (mode Test ou Auto) directement depuis le téléphone.
+
+- Protégé par `VM_PASSWORD` (à définir dans Render), car la machine garde ta session France Travail.
+- La session est perdue quand Render redémarre ou met le service en veille : il faut alors se reconnecter.
