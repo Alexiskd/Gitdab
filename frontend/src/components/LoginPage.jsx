@@ -1,4 +1,5 @@
 const ERRORS = {
+  config: "Connexion France Travail pas encore configurée (FT_CLIENT_ID / FT_CLIENT_SECRET manquants sur le serveur).",
   state: "La connexion a expiré, réessaie.",
   access_denied: "Connexion annulée.",
   france_travail: "France Travail n'a pas validé la connexion (accès France Travail Connect requis).",

@@ -55,6 +55,8 @@ def _redirect_uri(request):
 
 @require_GET
 def auth_login(request):
+    if not ft.CLIENT_ID or not ft.CLIENT_SECRET:
+        return HttpResponseRedirect("/?auth_error=config")
     state, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
     request.session["ft_state"] = state
     return HttpResponseRedirect(ft.connect_authorize_url(_redirect_uri(request), state, nonce))
