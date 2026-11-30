@@ -6,3 +6,5 @@ __pycache__/
 backend/.env
 backend/db.sqlite3
 .DS_Store
+bot/ft_profile/
+bot/deja_postule.txt
