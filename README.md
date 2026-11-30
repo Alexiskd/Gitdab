@@ -45,3 +45,18 @@ backend/   Django : config/ + offres/ (client France Travail, API, connexion)
 frontend/  React (Vite) : page de connexion, offres, file « Postuler à toutes », candidatures
 Dockerfile, render.yaml
 ```
+
+## Bot DOM francetravail.fr (local)
+
+Le dossier `bot/` contient un script Playwright qui postule dans le HTML de francetravail.fr, depuis ton Chrome connecté à ton espace candidat. Il applique les mêmes filtres (formation, SMIC) et ignore les offres qui renvoient vers un site externe.
+
+```bash
+cd bot
+pip install -r requirements.txt
+playwright install chrome
+python francetravail_bot.py --q "serveur" --lieu 78D --dry-run   # analyse seulement
+python francetravail_bot.py --q "serveur" --lieu 78D             # confirme chaque envoi
+python francetravail_bot.py --q "serveur" --lieu 78D --auto      # envoie tout seul
+```
+
+> Postuler en masse peut entraîner une limitation du compte par France Travail : garde des volumes raisonnables (`--max`, `--delay`).
