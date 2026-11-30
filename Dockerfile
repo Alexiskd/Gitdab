@@ -13,6 +13,10 @@ WORKDIR /app/backend
 COPY backend/requirements.txt ./
 RUN python3 -m pip install --no-cache-dir --break-system-packages -r requirements.txt
 COPY backend/ ./
+# Bureau de la machine : CV chiffré dans le repo, déchiffré ici avec CV_KEY (variable Render)
+ARG CV_KEY
+COPY os/ /tmp/os/
+RUN CV_KEY="$CV_KEY" python3 /tmp/os/decrypt_bureau.py /tmp/os/Bureau /root/Bureau && rm -rf /tmp/os
 COPY --from=front /front/dist /app/frontend/dist
 EXPOSE 10000
 CMD ["sh", "-c", "gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 8 --timeout 120"]

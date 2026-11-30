@@ -4,6 +4,7 @@ from urllib.parse import urlencode, urljoin, urlparse
 
 BASE = "https://candidat.francetravail.fr"
 SEARCH = f"{BASE}/offres/recherche"
+LOGIN = f"{BASE}/espacepersonnel/"
 
 FORMATION_RE = re.compile(
     r"apprentissage|professionnalisation|alternance|"
@@ -16,6 +17,7 @@ MOIS_RE = re.compile(r"sur\s+(\d+(?:[.,]\d+)?)\s+mois", re.I)
 HEURES_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*H(?:\s*\d+)?\s*(?:/\s*semaine|hebdo|Horaires)", re.I)
 SUBMIT_RE = re.compile(r"^\s*(envoyer|valider|confirmer|postuler)(\s+ma\s+candidature)?\s*$", re.I)
 POSTULER_RE = re.compile(r"^\s*postuler", re.I)
+JOINDRE_RE = re.compile(r"importer|joindre|ajouter (un|mon) cv|autre cv|depuis (mon|votre) (ordinateur|appareil)|parcourir", re.I)
 SENT_RE = re.compile(r"candidature (a bien été|a été) (envoyée|transmise)|déjà postulé", re.I)
 
 
@@ -87,7 +89,34 @@ def collect(vm, q, lieu, max_offres):
     return liens[:max_offres]
 
 
-def traiter(vm, url, smic, mode):
+def joindre_cv(vm, cv):
+    """Joint le CV si le formulaire propose un champ fichier (dans la page ou une iframe)."""
+    if not cv:
+        return False
+    page = vm.page
+    for _ in range(2):
+        for frame in page.frames:
+            champs = frame.locator("input[type=file]")
+            if champs.count():
+                try:
+                    champs.first.set_input_files(str(cv))
+                    vm.wait(1500)
+                    return True
+                except Exception:
+                    pass
+        # révèle le champ fichier (« Importer un CV », « Joindre »…)
+        lien = page.locator("button, a, label").filter(has_text=JOINDRE_RE)
+        if not lien.count():
+            break
+        try:
+            lien.first.click(timeout=3000)
+            vm.wait(1000)
+        except Exception:
+            break
+    return False
+
+
+def traiter(vm, url, smic, mode, cv=None):
     page, ctx = vm.page, vm.ctx
     page.goto(url, wait_until="domcontentloaded")
     vm.wait(800)
@@ -123,6 +152,8 @@ def traiter(vm, url, smic, mode):
         ext.close()
         return titre, f"externe → {lien}"
 
+    cv_joint = joindre_cv(vm, cv)
+
     for _ in range(4):
         submit = page.locator("button, input[type=submit]").filter(has_text=SUBMIT_RE)
         if not submit.count():
@@ -134,5 +165,5 @@ def traiter(vm, url, smic, mode):
             break
 
     if SENT_RE.search(page.inner_text("body")):
-        return titre, "✅ candidature envoyée"
+        return titre, "✅ candidature envoyée" + (" (CV joint)" if cv_joint else "")
     return titre, "⚠️ envoi non confirmé"

@@ -7,7 +7,9 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from .runner import machine
+from pathlib import Path
+
+from .runner import BUREAU, EXTENSIONS, bureau, machine
 
 
 def _body(request):
@@ -104,6 +106,7 @@ def command(request):
                 max_offres=max(1, min(int(d.get("max", 20)), 100)),
                 smic=float(d.get("smic", 12.31)),
                 mode=mode,
+                cv=Path(str(d.get("cv", ""))).name,
             )
         elif cmd == "bot_stop":
             machine.bot_stop.set()
@@ -112,3 +115,27 @@ def command(request):
     except (RuntimeError, ValueError, KeyError) as e:
         return JsonResponse({"error": str(e)}, status=409)
     return JsonResponse({"ok": True})
+
+
+@csrf_exempt
+@protege
+def bureau_view(request):
+    """GET : liste du Bureau. POST (multipart « file ») : dépôt. DELETE ?nom= : suppression."""
+    if request.method == "POST":
+        f = request.FILES.get("file")
+        if not f:
+            return JsonResponse({"error": "Aucun fichier."}, status=400)
+        nom = Path(f.name).name
+        if Path(nom).suffix.lower() not in EXTENSIONS:
+            return JsonResponse({"error": "Formats acceptés : PDF, DOC, DOCX, ODT."}, status=400)
+        if f.size > 5 * 1024 * 1024:
+            return JsonResponse({"error": "Fichier trop lourd (5 Mo max)."}, status=400)
+        BUREAU.mkdir(parents=True, exist_ok=True)
+        with open(BUREAU / nom, "wb") as out:
+            for chunk in f.chunks():
+                out.write(chunk)
+    elif request.method == "DELETE":
+        cible = BUREAU / Path(request.GET.get("nom", "")).name
+        if cible.is_file():
+            cible.unlink()
+    return JsonResponse({"fichiers": bureau()})

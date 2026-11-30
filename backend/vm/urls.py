@@ -9,4 +9,5 @@ urlpatterns = [
     path("screen.jpg", views.screen),
     path("power", views.power),
     path("cmd", views.command),
+    path("bureau", views.bureau_view),
 ]

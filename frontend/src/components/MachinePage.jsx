@@ -20,7 +20,19 @@ export default function MachinePage() {
   const [st, setSt] = useState({ running: false, logs: [], bot: "arrêté", url: "" });
   const [frame, setFrame] = useState(0);
   const [texte, setTexte] = useState("");
-  const [bot, setBot] = useState({ q: "serveur", lieu: "78D", max: 20, mode: "dry-run" });
+  const [bot, setBot] = useState({ q: "serveur", lieu: "78D", max: 20, mode: "dry-run", cv: "" });
+  const [fichiers, setFichiers] = useState([]);
+
+  const chargerBureau = (opts) =>
+    fetch("/api/vm/bureau", { credentials: "same-origin", ...opts })
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `Erreur ${r.status}`);
+        setFichiers(d.fichiers || []);
+        const pdf = (d.fichiers || []).find((f) => /\.(pdf|docx?|odt)$/i.test(f.nom));
+        setBot((b) => (b.cv || !pdf ? b : { ...b, cv: pdf.nom }));
+      })
+      .catch((e) => setErr(e.message));
   const logsRef = useRef(null);
 
   useEffect(() => {
@@ -47,6 +59,10 @@ export default function MachinePage() {
       alive = false;
       clearInterval(id);
     };
+  }, [auth?.ok]);
+
+  useEffect(() => {
+    if (auth?.ok) chargerBureau();
   }, [auth?.ok]);
 
   useEffect(() => {
@@ -143,6 +159,12 @@ export default function MachinePage() {
               <input placeholder="Mots-clés" value={bot.q} onChange={(e) => setBot({ ...bot, q: e.target.value })} />
               <input className="dep" placeholder="Lieu (78D)" value={bot.lieu} onChange={(e) => setBot({ ...bot, lieu: e.target.value })} />
               <input className="dep" type="number" min="1" max="100" value={bot.max} onChange={(e) => setBot({ ...bot, max: e.target.value })} />
+              <select value={bot.cv} onChange={(e) => setBot({ ...bot, cv: e.target.value })}>
+                <option value="">CV de mon espace France Travail</option>
+                {fichiers.map((f) => (
+                  <option key={f.nom} value={f.nom}>📄 {f.nom}</option>
+                ))}
+              </select>
               <select value={bot.mode} onChange={(e) => setBot({ ...bot, mode: e.target.value })}>
                 <option value="dry-run">Test (n'envoie rien)</option>
                 <option value="auto">Auto (envoie)</option>
@@ -157,6 +179,51 @@ export default function MachinePage() {
           </div>
         </>
       )}
+
+      <div className="file">
+        <div className="file-head">
+          <strong>🖥️ Bureau</strong>
+          <label className="btn btn-ghost">
+            Ajouter un CV
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx,.odt"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const fd = new FormData();
+                fd.append("file", f);
+                chargerBureau({ method: "POST", body: fd });
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </div>
+        {fichiers.length ? (
+          <ul className="bureau">
+            {fichiers.map((f) => (
+              <li key={f.nom}>
+                <span>📄 {f.nom}</span>
+                <span className="small muted">{Math.round(f.taille / 1024)} Ko</span>
+                <button
+                  className="link"
+                  onClick={() =>
+                    fetch(`/api/vm/bureau?nom=${encodeURIComponent(f.nom)}`, {
+                      method: "DELETE",
+                      credentials: "same-origin",
+                    }).then(() => chargerBureau())
+                  }
+                >
+                  Supprimer
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="small muted">Bureau vide.</p>
+        )}
+      </div>
 
       <pre className="logs" ref={logsRef}>{(st.logs || []).join("\n") || "Aucun journal."}</pre>
     </main>

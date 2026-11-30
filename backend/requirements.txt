@@ -2,3 +2,4 @@ Django>=5.0,<6
 gunicorn>=22
 whitenoise>=6.7
 playwright==1.49.1
+cryptography>=42

@@ -3,6 +3,7 @@ Machine Ubuntu : un Chromium headless piloté dans un seul thread (Playwright n'
 Les requêtes HTTP déposent des commandes dans une file ; le thread les exécute, capture l'écran
 en continu et fait tourner le bot France Travail.
 """
+import os
 import queue
 import random
 import threading
@@ -14,6 +15,16 @@ from . import ftbot
 
 VIEWPORT = {"width": 900, "height": 1200}
 PROFILE = Path("/tmp/ft_profile")
+BUREAU = Path(os.environ.get("VM_BUREAU", Path.home() / "Bureau"))
+EXTENSIONS = {".pdf", ".doc", ".docx", ".odt"}
+
+
+def bureau():
+    BUREAU.mkdir(parents=True, exist_ok=True)
+    return sorted(
+        ({"nom": f.name, "taille": f.stat().st_size} for f in BUREAU.iterdir() if f.is_file()),
+        key=lambda x: x["nom"],
+    )
 
 
 class Machine:
@@ -97,9 +108,11 @@ class Machine:
                     args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
                 )
                 self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
-                self.page.goto(ftbot.BASE, wait_until="domcontentloaded")
+                self.page.goto(ftbot.LOGIN, wait_until="domcontentloaded")
                 ftbot.accept_cookies(self.page)
-                self.log("Machine prête. Connecte-toi à ton espace candidat sur l'écran.")
+                self.log("Machine prête : page de connexion France Travail ouverte. Connecte-toi sur l'écran.")
+                cvs = [f["nom"] for f in bureau() if Path(f["nom"]).suffix.lower() in EXTENSIONS]
+                self.log("Bureau : " + (", ".join(cvs) if cvs else "aucun CV"))
                 while self.running:
                     try:
                         cmd, kw = self.cmds.get(timeout=0.3)
@@ -144,8 +157,13 @@ class Machine:
         except Exception as e:
             self.log(f"⚠️ {cmd} : {e.__class__.__name__}")
 
-    def _run_bot(self, q, lieu, max_offres, smic, mode):
+    def _run_bot(self, q, lieu, max_offres, smic, mode, cv=""):
         self.bot_stop.clear()
+        cv_path = BUREAU / cv if cv else None
+        if cv_path and not cv_path.is_file():
+            self.log(f"⚠️ CV introuvable sur le Bureau : {cv}")
+            cv_path = None
+        self.log("CV joint : " + (cv_path.name if cv_path else "aucun (CV de l'espace France Travail)"))
         self.bot_state = f"en cours ({mode})"
         self.log(f"Bot lancé : « {q} » {lieu or 'France'}, max {max_offres}, mode {mode}")
         bilan = {}
@@ -157,7 +175,7 @@ class Machine:
                     self.log("Bot arrêté.")
                     break
                 try:
-                    titre, statut = ftbot.traiter(self, url, smic, mode)
+                    titre, statut = ftbot.traiter(self, url, smic, mode, cv_path)
                 except Exception as e:
                     titre, statut = url, f"erreur ({e.__class__.__name__})"
                 self.log(f"[{i}/{len(offres)}] {titre[:60]} — {statut}")

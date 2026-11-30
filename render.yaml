@@ -20,3 +20,5 @@ services:
         sync: false
       - key: VM_PASSWORD
         sync: false
+      - key: CV_KEY
+        sync: false
