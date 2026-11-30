@@ -60,3 +60,13 @@ python francetravail_bot.py --q "serveur" --lieu 78D --auto      # envoie tout s
 ```
 
 > Postuler en masse peut entraîner une limitation du compte par France Travail : garde des volumes raisonnables (`--max`, `--delay`).
+
+## Machine Ubuntu (depuis le téléphone)
+
+Onglet **Machine** de l'app : un Chromium headless tourne dans le conteneur Ubuntu 24.04 (image Playwright) sur Render. L'écran est affiché en direct ; on tape dessus pour cliquer, on écrit avec le champ texte. Une fois connecté à son espace candidat France Travail, on lance le bot (mode Test ou Auto) directement depuis le téléphone.
+
+- Protégé par `VM_PASSWORD` (à définir dans Render), car la machine garde ta session France Travail.
+- La session est perdue quand Render redémarre ou met le service en veille : il faut alors se reconnecter.
+- Au démarrage, la machine ouvre directement la page de connexion France Travail.
+- **Bureau** (`/root/Bureau`) : le CV est intégré à l'image Ubuntu pendant la construction. Il est stocké **chiffré** dans `os/Bureau/*.enc` et déchiffré avec la variable Render `CV_KEY`. On peut aussi déposer d'autres CV depuis l'onglet Machine.
+- Le bot joint automatiquement le CV choisi quand le formulaire propose un champ fichier.
